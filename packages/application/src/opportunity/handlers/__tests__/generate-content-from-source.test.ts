@@ -527,6 +527,39 @@ describe('GenerateContentDraftHandler grounding', () => {
       expect(ctx.drafts.all()[0]?.body.value).toBe('x'.repeat(2000));
     });
   });
+
+  describe('a short video draft', () => {
+    const longTitle = `Why most breakout trades fail ${'and what the backtest shows '.repeat(4).trim()}`;
+    const draft = [
+      '---',
+      `youtube_title: "${longTitle}"`,
+      '---',
+      '',
+      '## Script',
+      '[0-2s] Most breakouts fail.',
+      '',
+      '## Instagram caption',
+      'The data says otherwise.',
+      '#trading #stocks #backtest #breakout #risk #charts #markets',
+    ].join('\n');
+
+    it('has its YouTube title and its hashtags fitted in code', async () => {
+      const llm = new RecordingLlm(() => draft);
+      const ctx = build({ llm });
+      const opportunityId = await opportunityWithSource(ctx, ['asset-1'], TENANT, 'short_video');
+
+      await ctx.drafting.execute(generateContentDraftCommand({ tenantId: TENANT, opportunityId }));
+
+      const saved = ctx.drafts.all()[0]?.body.value ?? '';
+      const title = /^youtube_title: "(.*)"$/m.exec(saved)?.[1] ?? '';
+      expect(llm.prompts).toHaveLength(1);
+      expect(title.length).toBeLessThanOrEqual(100);
+      expect(longTitle.startsWith(title)).toBe(true);
+      expect(saved).toContain('#trading #stocks #backtest #breakout #risk');
+      expect(saved).not.toContain('#charts');
+      expect(saved).toContain('[0-2s] Most breakouts fail.');
+    });
+  });
 });
 
 describe('RegenerateContentDraftHandler', () => {
@@ -827,8 +860,11 @@ describe('GenerateContentFromKnowledgeHandler', () => {
         'blog_post',
         'linkedin_post',
         'x_thread',
+        'quora_answer',
+        'medium_article',
         'newsletter',
         'youtube_script',
+        'short_video',
         'podcast_outline',
         'course_module',
       ]),

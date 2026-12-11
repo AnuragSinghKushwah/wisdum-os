@@ -43,6 +43,9 @@ const TYPE_COLORS: Record<string, { bg: string; text: string; label: string; ico
   linkedin_post: { bg: 'bg-blue-50 dark:bg-blue-950/30', text: 'text-blue-700 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30', label: 'LinkedIn Post', icon: '💼' },
   newsletter: { bg: 'bg-cyan-50 dark:bg-cyan-950/30', text: 'text-cyan-700 dark:text-cyan-300 border-cyan-200/50 dark:border-cyan-800/30', label: 'Newsletter', icon: '📧' },
   youtube_script: { bg: 'bg-red-50 dark:bg-red-950/30', text: 'text-red-700 dark:text-red-300 border-red-200/50 dark:border-red-800/30', label: 'YouTube Script', icon: '🎥' },
+  short_video: { bg: 'bg-red-50 dark:bg-red-950/30', text: 'text-red-700 dark:text-red-300 border-red-200/50 dark:border-red-800/30', label: 'Short Video', icon: '📱' },
+  medium_article: { bg: 'bg-purple-50 dark:bg-purple-950/30', text: 'text-purple-700 dark:text-purple-300 border-purple-200/50 dark:border-purple-800/30', label: 'Medium Article', icon: '📰' },
+  quora_answer: { bg: 'bg-blue-50 dark:bg-blue-950/30', text: 'text-blue-700 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30', label: 'Quora Answer', icon: '💬' },
   course_module: { bg: 'bg-emerald-50 dark:bg-emerald-950/30', text: 'text-emerald-700 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30', label: 'Course Module', icon: '🎓' },
   book_chapter: { bg: 'bg-indigo-50 dark:bg-indigo-950/30', text: 'text-indigo-700 dark:text-indigo-300 border-indigo-200/50 dark:border-indigo-800/30', label: 'Book Chapter', icon: '📖' },
   architecture_document: { bg: 'bg-teal-50 dark:bg-teal-950/30', text: 'text-teal-700 dark:text-teal-300 border-teal-200/50 dark:border-teal-800/30', label: 'Architecture Doc', icon: '🏗️' },
@@ -528,10 +531,13 @@ export default function DashboardPage() {
                   onChange={(e) => setModalType(e.target.value)}
                 >
                   <option value="youtube_script">🎥 YouTube Video Script</option>
+                  <option value="short_video">📱 Short Video (Shorts and Reels)</option>
                   <option value="podcast_outline">🎙️ Podcast Outline</option>
                   <option value="blog_post">✍️ Blog Post</option>
+                  <option value="medium_article">📰 Medium Article</option>
                   <option value="newsletter">📧 Newsletter</option>
                   <option value="linkedin_post">💼 LinkedIn Slide Post</option>
+                  <option value="quora_answer">💬 Quora Answer</option>
                   <option value="marketing_campaign">📣 Marketing Campaign</option>
                   <option value="architecture_document">🏗️ Architecture Document</option>
                   <option value="course_module">🎓 Educational Course Module</option>

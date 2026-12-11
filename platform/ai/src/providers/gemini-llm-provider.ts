@@ -10,9 +10,21 @@ export interface GeminiLlmProviderOptions {
   readonly baseUrl?: string;
   /** Injected in tests; defaults to the global `fetch`. */
   readonly fetch?: typeof fetch;
+  /**
+   * How long to wait before each new try when Google answers "too many requests" (429), is briefly
+   * unavailable (500, 502, 503, 504: "high demand" is common on the free tier), or cannot be reached.
+   * Two tries after the first by default, as the OpenAI and Anthropic clients do. Tests pass zeros.
+   */
+  readonly retryDelaysMs?: readonly number[];
 }
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [2_000, 8_000];
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function wait(ms: number): Promise<void> {
+  return ms <= 0 ? Promise.resolve() : new Promise((done) => setTimeout(done, ms));
+}
 
 /**
  * The models this key can use for text generation, as ids like `gemini-3.1-flash-lite`.
@@ -56,11 +68,13 @@ export class GeminiLlmProvider implements LlmProvider {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly retryDelaysMs: readonly number[];
 
   constructor(options: GeminiLlmProviderOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY ?? '';
     this.baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
     this.fetchImpl = options.fetch ?? fetch;
+    this.retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   }
 
   async complete(request: LlmCompletionRequest): Promise<LlmCompletionResult> {
@@ -99,11 +113,7 @@ export class GeminiLlmProvider implements LlmProvider {
       };
     }
 
-    const response = await this.fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
-      body: JSON.stringify(payload),
-    });
+    const response = await this.send(url, JSON.stringify(payload));
 
     if (!response.ok) {
       throw await geminiError(response);
@@ -129,5 +139,33 @@ export class GeminiLlmProvider implements LlmProvider {
       outputTokens: data.usageMetadata?.candidatesTokenCount ?? 100,
       finishReason,
     };
+  }
+
+  /**
+   * Sends one request, trying again after a short wait when Google is briefly overloaded or out of
+   * reach. Returns the last answer, good or bad, once the tries run out or the error will not go away.
+   */
+  private async send(url: string, body: string): Promise<Response> {
+    for (let attempt = 0; ; attempt += 1) {
+      const delay = this.retryDelaysMs[attempt];
+      let response: Response;
+      try {
+        response = await this.fetchImpl(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+          body,
+        });
+      } catch (error) {
+        if (delay === undefined) throw error;
+        await wait(delay);
+        continue;
+      }
+      if (response.ok || delay === undefined || !RETRYABLE_STATUSES.has(response.status)) {
+        return response;
+      }
+      // Read the refused answer's body so its connection is freed before the next try.
+      await response.text().catch(() => '');
+      await wait(delay);
+    }
   }
 }

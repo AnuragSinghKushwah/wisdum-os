@@ -69,7 +69,7 @@ npm run local     # starts Postgres + Redis with Docker if needed, then the API 
 
 1. Open <http://localhost:3000/sign-up> and create your workspace. The first account on an empty database becomes the owner, and sign-up then closes. If it says sign-up is closed (the database already has a tenant), stop and run `npm run local -- --signup` once, create your account, then restart with plain `npm run local`.
 2. **Knowledge** → *Add Asset*: paste text, upload a PDF, `.txt` or `.md`, or paste a web address. YouTube links are not turned into transcripts yet; paste the transcript.
-3. Open the asset and use **Create content from this source**: pick LinkedIn, X thread, newsletter, blog, YouTube script or podcast, optionally add an angle, and create the drafts.
+3. Open the asset and use **Create content from this source**: pick LinkedIn, X thread, Quora answer, newsletter, blog, Medium article, YouTube script, short video (YouTube Shorts and Instagram Reels) or podcast, optionally add an angle, and create the drafts.
 4. In **Drafts**, edit, then **Copy text** and post it. **Publish** creates a shareable page on your own Wisdum site (and posts blog drafts to Dev.to or Ghost if you configure them in `.env`). LinkedIn and X have no integration; copy and paste.
 
 Your data lives in the `postgres_data` Docker volume and survives restarts. To stop the databases: `npm run docker:down` (your data stays). To back up: `docker compose exec -T postgres pg_dump -U wisdum wisdum > wisdum-backup.sql`.

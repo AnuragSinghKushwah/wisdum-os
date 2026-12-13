@@ -35,16 +35,22 @@ export interface GenerateContentFromKnowledgeResult {
   readonly sourceTruncated: boolean;
 }
 
-/** Most platforms one request can target, to bound the model calls it fans out into. */
-export const MAX_PLATFORMS_PER_REQUEST = 6;
+/**
+ * Most platforms one request can target, to bound the model calls it fans out into. It matches the
+ * nine formats the web app offers, so one source can be turned into all of them at once.
+ */
+export const MAX_PLATFORMS_PER_REQUEST = 9;
 
 /** Human-readable names used in opportunity titles so several drafts of one asset stay distinguishable. */
 const PLATFORM_LABELS: Readonly<Record<string, string>> = {
   linkedin_post: 'LinkedIn post',
   x_thread: 'X thread',
+  quora_answer: 'Quora answer',
+  medium_article: 'Medium article',
   newsletter: 'Newsletter',
   blog_post: 'Blog post',
   youtube_script: 'YouTube script',
+  short_video: 'Short video',
   podcast_outline: 'Podcast outline',
 };
 

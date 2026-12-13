@@ -180,7 +180,7 @@ export default function OpportunitiesPage() {
             </div>
             <OpportunityCategoryTable
               items={items.filter((i) =>
-                ['blog_post', 'linkedin_post', 'newsletter', 'marketing_campaign', 'sales_content'].includes(i.type),
+                ['blog_post', 'medium_article', 'linkedin_post', 'x_thread', 'quora_answer', 'newsletter', 'marketing_campaign', 'sales_content'].includes(i.type),
               )}
             />
           </div>
@@ -210,7 +210,7 @@ export default function OpportunitiesPage() {
             </div>
             <OpportunityCategoryTable
               items={items.filter((i) =>
-                ['youtube_script', 'podcast_outline', 'course_module', 'book_chapter', 'research_paper', 'trading_report'].includes(i.type),
+                ['youtube_script', 'short_video', 'podcast_outline', 'course_module', 'book_chapter', 'research_paper', 'trading_report'].includes(i.type),
               )}
             />
           </div>
@@ -253,10 +253,13 @@ export default function OpportunitiesPage() {
                   onChange={(e) => setModalType(e.target.value)}
                 >
                   <option value="youtube_script">🎥 YouTube Video Script</option>
+                  <option value="short_video">📱 Short Video (Shorts and Reels)</option>
                   <option value="podcast_outline">🎙️ Podcast Outline</option>
                   <option value="blog_post">✍️ Blog Post</option>
+                  <option value="medium_article">📰 Medium Article</option>
                   <option value="newsletter">📧 Newsletter</option>
                   <option value="linkedin_post">💼 LinkedIn Slide Post</option>
+                  <option value="quora_answer">💬 Quora Answer</option>
                   <option value="marketing_campaign">📣 Marketing Campaign</option>
                   <option value="architecture_document">🏗️ Architecture Document</option>
                   <option value="course_module">🎓 Educational Course Module</option>

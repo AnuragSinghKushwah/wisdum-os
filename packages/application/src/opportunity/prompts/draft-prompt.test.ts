@@ -42,6 +42,40 @@ describe('buildDraftPrompt', () => {
     expect(prompt('x_thread')).toContain('six to ten posts');
   });
 
+  it('writes a Quora answer that opens with its question and answers it straight away', () => {
+    const text = prompt('quora_answer');
+
+    expect(text).toContain('QUORA ANSWER');
+    expect(text).toContain('starting "Question:"');
+    expect(text).toContain('never a question about the author');
+    expect(text).toContain('no bold labels, and no number given twice');
+    expect(text).toContain('No headings, no frontmatter, no hashtags and no links');
+  });
+
+  it('asks a Medium article for a subtitle and at most five tags', () => {
+    const text = prompt('medium_article');
+
+    expect(text).toContain('MEDIUM ARTICLE');
+    expect(text).toContain('subtitle');
+    expect(text).toContain('Medium accepts no more than five');
+  });
+
+  it('writes one short video for both Shorts and Reels, with a title, script, screen text and caption', () => {
+    const text = prompt('short_video');
+
+    expect(text).toContain('YouTube Shorts and Instagram Reels');
+    expect(text).toContain('youtube_title');
+    expect(text).toContain('## Script');
+    expect(text).toContain('## On-screen text');
+    expect(text).toContain('## Instagram caption');
+    expect(text).toContain('the whole script is 75 words or fewer');
+    expect(text).toContain('a first line that works as a hook on its own');
+  });
+
+  it('holds a YouTube script title to 100 characters', () => {
+    expect(prompt('youtube_script')).toContain('title (100 characters or fewer)');
+  });
+
   describe('keeping claims to what the source says', () => {
     const withSource = prompt('blog_post');
 

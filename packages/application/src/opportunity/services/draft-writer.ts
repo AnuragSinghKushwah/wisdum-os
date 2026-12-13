@@ -3,8 +3,8 @@ import type { LlmCompletionPort } from '../../shared/ports.js';
 import { buildDraftPrompt } from '../prompts/draft-prompt.js';
 import { cleanModelOutput } from './clean-model-output.js';
 import { buildDraftReviewPrompt, judgeReview } from './draft-review.js';
+import { fitToPlatform } from './platform-fit.js';
 import type { SourceExcerpt, SourceMaterialLoader } from './source-material-loader.js';
-import { fitThread } from './x-thread.js';
 
 /**
  * Room for a full first draft plus any thinking the model does first: some models spend part of
@@ -74,10 +74,11 @@ export class DraftWriter {
     if (this.options.reviewDrafts === true && sources.length > 0 && !this.usesMockModel) {
       bodyText = await this.reviewAgainstSources(sources, bodyText);
     }
-    // X rejects a post over 280 characters and models write them anyway, so long posts are split in
+    // Platforms reject text past their hard limits (an X post over 280 characters, a YouTube title
+    // over 100, more than five Medium tags) and models write it anyway, so drafts are fitted in
     // code. The offline demo model's canned sample text is left as it is.
-    if (request.type === 'x_thread' && !this.usesMockModel) {
-      bodyText = fitThread(bodyText);
+    if (!this.usesMockModel) {
+      bodyText = fitToPlatform(request.type, bodyText);
     }
     return bodyText;
   }

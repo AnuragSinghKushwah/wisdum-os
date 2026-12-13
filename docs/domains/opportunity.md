@@ -17,7 +17,7 @@ Four aggregate roots, each scoped to a tenant. They refer to each other by plain
 | **ContentDraft** | The generated first draft of an opportunity. | `opportunityId`, `ContentTitle`, `ContentBody` (Markdown, may be empty while drafting), `ContentDraftStatus`. |
 | **PublishedContent** | The record of a publication. | `draftId`, `opportunityId`, `PublishedSlug`, title and body snapshot, `providerCapability` (for example `publishing.website`), `externalUrl`, `viewCount`, `publishedAt`. |
 
-`OpportunityType` is one of `blog_post`, `linkedin_post`, `newsletter`, `youtube_script`, `course_module`, `book_chapter`, `architecture_document`, `research_paper`, `podcast_outline`, `trading_report`, `internal_documentation`, `product_specification`, `marketing_campaign`, `sales_content`, and is fixed at creation.
+`OpportunityType` is one of `blog_post`, `linkedin_post`, `x_thread`, `quora_answer`, `medium_article`, `newsletter`, `youtube_script`, `short_video` (one vertical video for YouTube Shorts and Instagram Reels), `course_module`, `book_chapter`, `architecture_document`, `research_paper`, `podcast_outline`, `trading_report`, `internal_documentation`, `product_specification`, `marketing_campaign`, `sales_content`, and is fixed at creation.
 
 ### Lifecycles
 

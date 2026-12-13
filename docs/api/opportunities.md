@@ -68,7 +68,7 @@ Turns one knowledge asset into a draft for each chosen platform, written from th
 ### Request Body
 | Field | Type | Notes |
 | --- | --- | --- |
-| `platforms` | string[] | One to six of `linkedin_post`, `x_thread`, `newsletter`, `blog_post`, `youtube_script`, `podcast_outline`, or any other opportunity type. Duplicates are collapsed. |
+| `platforms` | string[] | One to nine of `linkedin_post`, `x_thread`, `quora_answer`, `newsletter`, `blog_post`, `medium_article`, `youtube_script`, `short_video`, `podcast_outline`, or any other opportunity type. Duplicates are collapsed. |
 | `instructions` | string (optional, up to 2,000 characters) | The angle, audience or emphasis, applied to every draft. |
 
 ### Example Request

@@ -25,7 +25,7 @@ export function buildDraftPrompt(input: DraftPromptInput): string {
 
   if (normType === 'youtube_script') {
     formatInstructions = `This is a TELEPROMPTER VIDEO SCRIPT for YouTube. Structure it with:
-1. **YAML Frontmatter**: title, video_duration ("10-12 mins"), target_audience, keywords, thumbnail_idea.
+1. **YAML Frontmatter**: title (100 characters or fewer), video_duration ("10-12 mins"), target_audience, keywords, thumbnail_idea.
 2. **Video Intro & Hook (00:00 - 01:30)**: Attention-grabbing opening statement, problem overview, and subscribe callout.
 3. **Scene Breakdown & Visual Cues**: For each section, use:
    - \`[Timestamp: 00:00]\`
@@ -72,6 +72,32 @@ Write directly to the reader. Do not describe the source document itself ("this 
 2. Numbered posts ("2/", "3/", ...), one idea each, one post per paragraph. Aim for six to ten posts in all: choose the ideas that matter most rather than covering everything.
 3. A closing post with the takeaway.
 Every post must be 280 characters or fewer. Plain text only: no Markdown, no frontmatter, and at most one hashtag in the whole thread.`;
+  } else if (normType === 'quora_answer') {
+    formatInstructions = `This is a QUORA ANSWER, written to be pasted into Quora as it is. Write only the answer:
+1. The first line is the question it answers, starting "Question:". Make it a general question a stranger would type into Quora about the subject, in their words ("Is it worth…?", "How does…?", "Why does…?"), and never a question about the author, their notes or their project. Pick one the source material answers.
+2. A first paragraph that answers the question directly, in two or three sentences.
+3. The reasoning or the steps behind the answer, with one concrete example from the source material, told as what the author did and saw.
+4. A closing line with the takeaway.
+Keep it between 150 and 600 words. Write it as one person explaining to another: plain paragraphs, no bold labels, and no number given twice. Write as the person who did the work, in first person where the source does, not as a marketer. No headings, no frontmatter, no hashtags and no links. A short numbered list is fine only for real steps.`;
+  } else if (normType === 'medium_article') {
+    formatInstructions = `This is a MEDIUM ARTICLE. Structure it with:
+1. **Frontmatter**: title (a real headline), subtitle (one sentence that adds to the title rather than repeating it) and tags (up to five topic words: Medium accepts no more than five).
+2. An opening that starts from a specific moment, problem or result in the source material, not from a definition.
+3. Sections under "##" headings, each making one point with a concrete detail from the source material.
+4. A closing section with the source's own takeaway.
+Write to the reader in a personal voice, in first person where the source does. Do not describe the source document itself, and do not add a table of contents or a references section the source does not call for.`;
+  } else if (normType === 'short_video') {
+    formatInstructions = `This is a SHORT VERTICAL VIDEO of 20 to 45 seconds, posted to both YouTube Shorts and Instagram Reels. It makes ONE point from the source material. Structure it with:
+1. **Frontmatter**: youtube_title only: the Shorts title, 100 characters or fewer, starting with the words people would search for.
+2. **## Script**: the spoken lines, one beat per line, each with its rough timing. People speak about 2.5 words a second, so each beat has a word limit and the whole script is 75 words or fewer:
+   - [0-2s] The hook: the result, the question or the common belief, in one breath (6 words or fewer).
+   - [2-6s] One line of context (10 words or fewer).
+   - [6-16s] The point, naming the chart, number or screen to show (25 words or fewer).
+   - [16-24s] The catch: the limit, risk or exception the source gives (20 words or fewer). Leave this beat out if the source gives none.
+   - [24-30s] The payoff: the one thing to remember (15 words or fewer).
+   Cut detail rather than squeeze it in: a number that does not fit the spoken line goes on screen instead.
+3. **## On-screen text**: the words on screen at second 0 (eight words or fewer), then one short line per beat.
+4. **## Instagram caption**: a first line that works as a hook on its own, because Instagram shows only that line before "more"; then one to three short lines that add to the video rather than repeat it; then three to five hashtags on the last line. Plain text, no Markdown.`;
   } else if (normType === 'architecture_document') {
     formatInstructions = `This is an ENGINEERING ARCHITECTURE SPECIFICATION (ADR / RFC). Structure it with:
 1. **YAML Frontmatter**: status ("Proposed / Accepted"), authors, date, domain.

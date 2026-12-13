@@ -83,6 +83,88 @@ describe('Gemini errors', () => {
   });
 });
 
+describe('Gemini retries', () => {
+  const HIGH_DEMAND = {
+    error: { code: 503, message: 'This model is currently experiencing high demand.' },
+  };
+  const ANSWER = { candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }] };
+
+  /** Answers with each status in turn, then keeps answering with the last one. */
+  function scriptedFetch(statuses: readonly number[]): {
+    fetch: typeof fetch;
+    calls: () => number;
+  } {
+    let calls = 0;
+    const impl = (() => {
+      const status = statuses[Math.min(calls, statuses.length - 1)] ?? 200;
+      calls += 1;
+      const body =
+        status === 200 ? ANSWER : status === 503 ? HIGH_DEMAND : { error: { message: 'no' } };
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    }) as typeof fetch;
+    return { fetch: impl, calls: () => calls };
+  }
+
+  it('tries again when Google is briefly overloaded, and returns the answer', async () => {
+    const script = scriptedFetch([503, 429, 200]);
+    const provider = new GeminiLlmProvider({
+      apiKey: 'key',
+      fetch: script.fetch,
+      retryDelaysMs: [0, 0],
+    });
+
+    const result = await provider.complete({ ...REQUEST, model: 'gemini-x' });
+
+    expect(result.content).toBe('hi');
+    expect(script.calls()).toBe(3);
+  });
+
+  it("gives up after its tries and reports Google's last error", async () => {
+    const script = scriptedFetch([503]);
+    const provider = new GeminiLlmProvider({
+      apiKey: 'key',
+      fetch: script.fetch,
+      retryDelaysMs: [0, 0],
+    });
+
+    const error = await provider
+      .complete({ ...REQUEST, model: 'gemini-x' })
+      .catch((cause: unknown) => cause);
+
+    expect((error as { status?: number }).status).toBe(503);
+    expect((error as Error).message).toContain('high demand');
+    expect(script.calls()).toBe(3);
+  });
+
+  it('does not try again when the error will not go away, such as a bad request', async () => {
+    const script = scriptedFetch([400]);
+    const provider = new GeminiLlmProvider({
+      apiKey: 'key',
+      fetch: script.fetch,
+      retryDelaysMs: [0, 0],
+    });
+
+    await expect(provider.complete({ ...REQUEST, model: 'gemini-x' })).rejects.toThrow('(400)');
+    expect(script.calls()).toBe(1);
+  });
+
+  it('tries again when Google cannot be reached', async () => {
+    let calls = 0;
+    const flaky = (() => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('fetch failed'))
+        : Promise.resolve(new Response(JSON.stringify(ANSWER), { status: 200 }));
+    }) as typeof fetch;
+    const provider = new GeminiLlmProvider({ apiKey: 'key', fetch: flaky, retryDelaysMs: [0] });
+
+    const result = await provider.complete({ ...REQUEST, model: 'gemini-x' });
+
+    expect(result.content).toBe('hi');
+    expect(calls).toBe(2);
+  });
+});
+
 describe('listGeminiModels', () => {
   it('returns only Gemini models that can generate content, without the models/ prefix', async () => {
     const { fetch: fakeFetch, calls } = ((): ReturnType<typeof listFetch> => listFetch())();

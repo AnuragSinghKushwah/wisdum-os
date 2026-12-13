@@ -57,5 +57,6 @@ Bug fixes, refactors within a domain, and additive features that follow existing
 | [0020](0020-nvidia-nim-as-an-ai-provider.md) | NVIDIA NIM as an AI provider | Accepted |
 | [0021](0021-enforce-platform-limits-in-code.md) | Enforce platform limits in code, not by asking the model | Accepted |
 | [0022](0022-check-drafts-against-their-source.md) | Check drafts against their source | Accepted |
+| [0023](0023-discovery-reads-the-source.md) | Automatic discovery reads the source | Accepted |
 
 ADRs 0008 to 0015 were written retroactively on 2026-10-07 to record decisions that had already been implemented. They describe the code as it is, including gaps; each says so in its header. Keep this index up to date when adding ADRs.

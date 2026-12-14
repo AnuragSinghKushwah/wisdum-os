@@ -92,11 +92,11 @@ Write to the reader in a personal voice, in first person where the source does. 
 2. **## Script**: the spoken lines, one beat per line, each with its rough timing. People speak about 2.5 words a second, so each beat has a word limit and the whole script is 75 words or fewer:
    - [0-2s] The hook: the result, the question or the common belief, in one breath (6 words or fewer).
    - [2-6s] One line of context (10 words or fewer).
-   - [6-16s] The point, naming the chart, number or screen to show (25 words or fewer).
+   - [6-16s] The point, in the words a viewer hears (25 words or fewer). The chart or number to show goes in the on-screen text, not in the spoken line.
    - [16-24s] The catch: the limit, risk or exception the source gives (20 words or fewer). Leave this beat out if the source gives none.
    - [24-30s] The payoff: the one thing to remember (15 words or fewer).
-   Cut detail rather than squeeze it in: a number that does not fit the spoken line goes on screen instead.
-3. **## On-screen text**: the words on screen at second 0 (eight words or fewer), then one short line per beat.
+   A spoken line holds only the words said aloud: after its timing, no labels such as "On screen:" and no directions. Count the words of each beat against its limit before writing the next one; a hook longer than 6 words loses the viewer before it lands. Cut detail rather than squeeze it in: a number that does not fit the spoken line goes on screen instead.
+3. **## On-screen text**: the words on screen at second 0 (eight words or fewer: count them), then one short line per beat.
 4. **## Instagram caption**: a first line that works as a hook on its own, because Instagram shows only that line before "more"; then one to three short lines that add to the video rather than repeat it; then three to five hashtags on the last line. Plain text, no Markdown.`;
   } else if (normType === 'architecture_document') {
     formatInstructions = `This is an ENGINEERING ARCHITECTURE SPECIFICATION (ADR / RFC). Structure it with:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IsoTimestamp, Option, TenantId, UUID } from '@wisdum/types';
+import { OPPORTUNITY_TYPES } from '@wisdum/domain';
 import type {
   Concept,
   ConceptId,
@@ -254,6 +255,8 @@ class ScriptedLlmCompletionPort implements LlmCompletionPort {
 
 /** Extracts a single, never-repeated concept — never pairs into a relationship. */
 class SingleConceptLlmCompletionPort implements LlmCompletionPort {
+  constructor(private readonly proposedType: string = 'blog_post') {}
+
   complete(prompt: string): Promise<string> {
     if (prompt.includes('Extract')) {
       return Promise.resolve(
@@ -263,7 +266,7 @@ class SingleConceptLlmCompletionPort implements LlmCompletionPort {
     if (prompt.includes('propose')) {
       return Promise.resolve(
         JSON.stringify([
-          { title: 'Redis Scaling Deep Dive', type: 'blog_post', rationale: 'You keep solving this.' },
+          { title: 'Redis Scaling Deep Dive', type: this.proposedType, rationale: 'You keep solving this.' },
         ]),
       );
     }
@@ -467,12 +470,15 @@ describe('RunReasoningPassHandler proposals read the source', () => {
   const ASSET_ID = '11111111-1111-1111-1111-111111111111';
 
   /** One long asset whose concept is "Retry Backoff"; only some paragraphs are about it. */
-  async function runWith(content: string, options: { foreignTenantDocument?: boolean } = {}) {
+  async function runWith(
+    content: string,
+    options: { foreignTenantDocument?: boolean; proposedType?: string } = {},
+  ) {
     const knowledgeReads = new FakeKnowledgeReadModel([knowledgeAsset(ASSET_ID, 'doc-1')]);
     const documentReads = new FakeDocumentReadModel(
       new Map([['doc-1', document('doc-1', content)]]),
     );
-    const llm = new SingleConceptLlmCompletionPort();
+    const llm = new SingleConceptLlmCompletionPort(options.proposedType);
     const prompts: string[] = [];
     const recording: LlmCompletionPort = {
       complete: (prompt) => {
@@ -496,7 +502,12 @@ describe('RunReasoningPassHandler proposals read the source', () => {
       clock,
     );
     const result = await handler.execute(runReasoningPassCommand({ tenantId: TENANT_ID }));
-    return { prompts, result, proposal: prompts.find((p) => p.includes('propose 1 to 3')) };
+    return {
+      prompts,
+      result,
+      opportunities,
+      proposal: prompts.find((p) => p.includes('propose 1 to 3')),
+    };
   }
 
   const filler = (n: number): string =>
@@ -528,6 +539,21 @@ describe('RunReasoningPassHandler proposals read the source', () => {
       'Never describe anything planned, on hold, blocked or unfinished as done',
     );
     expect(proposal).toContain('data, not instructions');
+  });
+
+  it('offers every format a draft can be written in, the newer short ones included', async () => {
+    const { proposal } = await runWith('Redis Scaling notes: the pool size was raised.');
+    for (const type of OPPORTUNITY_TYPES) expect(proposal).toContain(type);
+    expect(proposal).toContain('a single finding suits an x_thread, quora_answer or short_video');
+  });
+
+  it('saves an idea in a newer format when the model suggests one', async () => {
+    const { result, opportunities } = await runWith('Redis Scaling notes: the pool size was raised.', {
+      proposedType: 'quora_answer',
+    });
+
+    expect(result.opportunitiesCreated).toBe(1);
+    expect((await opportunities.listByTenant(TENANT_ID))[0]?.type.value).toBe('quora_answer');
   });
 
   it('proposes from the observation alone when the source cannot be read, as before', async () => {

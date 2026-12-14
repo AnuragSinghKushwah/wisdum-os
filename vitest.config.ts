@@ -29,7 +29,12 @@ function collectWorkspaceAliases(workspaceDirs: readonly string[]): Record<strin
 
 export default defineConfig({
   test: {
-    include: ['packages/**/*.test.ts', 'platform/**/*.test.ts', 'apps/api/**/*.test.ts'],
+    include: [
+      'packages/**/*.test.ts',
+      'platform/**/*.test.ts',
+      'apps/api/**/*.test.ts',
+      'apps/web/src/lib/**/*.test.ts',
+    ],
     environment: 'node',
   },
   resolve: {

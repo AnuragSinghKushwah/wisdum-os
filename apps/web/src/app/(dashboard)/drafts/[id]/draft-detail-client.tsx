@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '../../../../lib/api-client';
+import { fieldLabel, fieldText, readDraftFrontmatter } from '../../../../lib/draft-frontmatter';
 
 interface ContentDraftDto {
   readonly id: string;
@@ -185,58 +186,22 @@ export function DraftDetailClient({ id }: { id: string }) {
   };
 
   function renderPreview() {
-    let displayBody = bodyDraft;
-    const frontmatter: Record<string, string> = {};
-
-    if (bodyDraft.startsWith('---')) {
-      const parts = bodyDraft.split('---');
-      if (parts.length >= 3) {
-        displayBody = parts.slice(2).join('---').trim();
-        parts[1].split('\n').forEach((line) => {
-          const colonIdx = line.indexOf(':');
-          if (colonIdx > 0) {
-            const key = line.slice(0, colonIdx).trim();
-            const val = line
-              .slice(colonIdx + 1)
-              .trim()
-              .replace(/^["']|["']$/g, '');
-            if (key) frontmatter[key] = val;
-          }
-        });
-      }
-    }
+    const { fields, body: displayBody } = readDraftFrontmatter(bodyDraft);
 
     return (
       <div className="flex flex-col">
-        {Object.keys(frontmatter).length > 0 && (
+        {fields.length > 0 && (
           <div className="mb-6 rounded-lg bg-neutral-50 dark:bg-neutral-950 p-4 border border-neutral-100 dark:border-neutral-900 text-xs">
             <span className="font-semibold text-neutral-400 uppercase tracking-wider text-[10px] block mb-2">
               SEO & Metadata
             </span>
             <div className="grid grid-cols-1 gap-2">
-              {frontmatter.title && (
-                <div>
-                  <span className="font-semibold text-neutral-500">Title:</span> {frontmatter.title}
+              {fields.map((field) => (
+                <div key={field.key}>
+                  <span className="font-semibold text-neutral-500">{fieldLabel(field.key)}:</span>{' '}
+                  {fieldText(field.value)}
                 </div>
-              )}
-              {(frontmatter.seo_description ?? frontmatter.description) && (
-                <div>
-                  <span className="font-semibold text-neutral-500">Description:</span>{' '}
-                  {frontmatter.seo_description ?? frontmatter.description}
-                </div>
-              )}
-              {(frontmatter.seo_keywords ?? frontmatter.tags) && (
-                <div>
-                  <span className="font-semibold text-neutral-500">Keywords:</span>{' '}
-                  {frontmatter.seo_keywords ?? frontmatter.tags}
-                </div>
-              )}
-              {frontmatter.target_audience && (
-                <div>
-                  <span className="font-semibold text-neutral-500">Audience:</span>{' '}
-                  {frontmatter.target_audience}
-                </div>
-              )}
+              ))}
             </div>
           </div>
         )}

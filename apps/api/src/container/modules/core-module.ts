@@ -5,7 +5,8 @@ import { optionalEnv } from '@wisdum/config';
 import { SystemClock } from '@wisdum/domain';
 import { createLogger } from '@wisdum/logger';
 import { resolveJwtSecret } from '../../config/jwt-secret.js';
-import { checkAiProvider } from '../ai-check.js';
+import { LATE_CHECK_TIMEOUT_MS, checkAiProvider } from '../ai-check.js';
+import type { AiCheck } from '../ai-check.js';
 import { resolveRuntimeEnvironment } from '../../config/runtime-environment.js';
 import {
   InMemoryEventBus,
@@ -281,6 +282,10 @@ export class CoreModule implements KernelModule {
    * Confirms in the background that the configured key and model work, so a bad key or a retired model
    * shows up in the log and on the dashboard instead of on someone's first draft. One tiny request;
    * `WISDUM_AI_CHECK=false` turns it off. Never delays or fails start-up.
+   *
+   * A provider that has not answered in 30 seconds is marked slow, not failed: free tiers are often
+   * busy, and drafts still work. It is then asked once more, with five minutes to answer, so the
+   * dashboard notice clears once the provider has answered.
    */
   private startAiCheck(): void {
     const { selection, status } = this;
@@ -290,13 +295,19 @@ export class CoreModule implements KernelModule {
       return;
     }
     const log = createLogger('core');
-    void checkAiProvider(selection).then((result) => {
+    const record = (result: AiCheck): void => {
       status.check = result;
       if (result.status === 'ok') {
         log.info('AI provider check passed', { provider: status.provider, latencyMs: result.latencyMs });
+      } else if (result.status === 'slow') {
+        log.warn('AI provider is slow to answer', { provider: status.provider, reason: result.message });
       } else if (result.status === 'failed') {
         log.error('AI provider check failed', { provider: status.provider, reason: result.message });
       }
+    };
+    void checkAiProvider(selection).then((result) => {
+      record(result);
+      if (result.status === 'slow') void checkAiProvider(selection, LATE_CHECK_TIMEOUT_MS).then(record);
     });
   }
 

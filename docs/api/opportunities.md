@@ -133,6 +133,18 @@ The previous text is not kept on the server. The draft page in the web app holds
 Reports whether a real model backs content generation. Needs `dashboard:read`. The web app uses it to show a "Demo mode" banner.
 
 ```json
-{ "ai": { "mode": "live", "provider": "anthropic" } }
+{ "ai": { "mode": "live", "provider": "gemini", "check": { "status": "ok", "latencyMs": 812 } } }
 ```
-`mode` is `mock` (with no `provider`) when no AI provider is configured.
+`mode` is `mock` (with no `provider` or `check`) when no AI provider is configured.
+
+`check` is the start-up check, which asks the provider one tiny question in the background:
+
+| `status` | Meaning |
+| --- | --- |
+| `pending` | The check has not finished yet. |
+| `ok` | The provider answered; `latencyMs` says how fast. |
+| `slow` | No answer within 30 seconds. A wrong key or model is refused at once, so this usually means a busy provider: drafts still work, slowly. The API asks once more with five minutes to answer, and the status changes when it does. `message` says what happened. |
+| `failed` | The key, the model or the account was refused, or the provider could not be reached. `message` says which setting to fix. |
+| `skipped` | `WISDUM_AI_CHECK=false`, or a test supplied the provider. |
+
+The web app shows a red notice for `failed`, an amber one for `slow`, and asks again every 30 seconds while the status is `pending` or `slow`.

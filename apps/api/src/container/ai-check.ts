@@ -4,6 +4,11 @@ import type { LlmProvider } from '@wisdum/platform-ai';
 export type AiCheck =
   | { status: 'pending' }
   | { status: 'ok'; latencyMs: number }
+  /**
+   * No answer in the time allowed. A wrong key or model is refused at once, so this usually means a
+   * busy provider: drafts can still work, slowly. Not a failure.
+   */
+  | { status: 'slow'; message: string }
   | { status: 'failed'; message: string }
   /** The provider was supplied by the caller (a test), so nothing was asked of it. */
   | { status: 'skipped' };
@@ -25,7 +30,10 @@ const SETTING_FOR_PROVIDER: Readonly<Record<string, string>> = {
   ollama: 'OLLAMA_HOST',
 };
 
-const CHECK_TIMEOUT_MS = 30_000;
+/** How long the start-up check waits before calling the provider slow. */
+export const CHECK_TIMEOUT_MS = 30_000;
+/** How long a second check waits after a slow first one, before the provider stays marked slow. */
+export const LATE_CHECK_TIMEOUT_MS = 5 * 60_000;
 const MAX_LISTED_MODELS = 10;
 
 function statusOf(error: unknown): number | undefined {
@@ -98,11 +106,16 @@ export function describeAiFailure(
 /**
  * Asks the provider one tiny question to confirm the key and the model
  * actually work, so a problem shows up at start-up instead of on the first
- * draft. Never throws: every outcome is returned as an `AiCheck`.
+ * draft. No answer within `timeoutMs` is reported as `slow`, not as a
+ * failure. Never throws: every outcome is returned as an `AiCheck`.
  */
-export async function checkAiProvider(target: AiCheckTarget): Promise<AiCheck> {
+export async function checkAiProvider(
+  target: AiCheckTarget,
+  timeoutMs: number = CHECK_TIMEOUT_MS,
+): Promise<AiCheck> {
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   try {
     await Promise.race([
       target.provider.complete({
@@ -111,14 +124,20 @@ export async function checkAiProvider(target: AiCheckTarget): Promise<AiCheck> {
         maxOutputTokens: 256,
       }),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(
-          () => reject(new Error('timed out waiting for a reply')),
-          CHECK_TIMEOUT_MS,
-        );
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('timed out waiting for a reply'));
+        }, timeoutMs);
       }),
     ]);
     return { status: 'ok', latencyMs: Date.now() - started };
   } catch (error) {
+    if (timedOut) {
+      return {
+        status: 'slow',
+        message: `${target.name} did not answer a one-word test within ${String(Math.round(timeoutMs / 1000))} seconds.`,
+      };
+    }
     let available: readonly string[] = [];
     const missingModel =
       statusOf(error) === 404 ||

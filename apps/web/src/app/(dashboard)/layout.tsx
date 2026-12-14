@@ -95,25 +95,46 @@ function Icon({ type }: { type: string }) {
   );
 }
 
+/** How often the page asks again while the AI provider check is still running or the provider is slow. */
+const AI_CHECK_POLL_MS = 30_000;
+
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { session, isLoading, logout } = useAuth();
   const [aiMode, setAiMode] = useState<'live' | 'mock' | null>(null);
   const [aiProblem, setAiProblem] = useState<string | null>(null);
+  const [aiSlow, setAiSlow] = useState<string | null>(null);
 
   const signedIn = session !== null;
   useEffect(() => {
     if (!signedIn) return;
-    apiFetch<{ ai: { mode: 'live' | 'mock'; check?: { status: string; message?: string } } }>(
-      '/v1/system/capabilities',
-    )
-      .then((capabilities) => {
-        setAiMode(capabilities.ai.mode);
-        const check = capabilities.ai.check;
-        setAiProblem(check?.status === 'failed' ? (check.message ?? 'The AI provider check failed.') : null);
-      })
-      .catch(() => setAiMode(null));
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (): void => {
+      apiFetch<{ ai: { mode: 'live' | 'mock'; check?: { status: string; message?: string } } }>(
+        '/v1/system/capabilities',
+      )
+        .then((capabilities) => {
+          if (stopped) return;
+          setAiMode(capabilities.ai.mode);
+          const check = capabilities.ai.check;
+          setAiProblem(check?.status === 'failed' ? (check.message ?? 'The AI provider check failed.') : null);
+          setAiSlow(check?.status === 'slow' ? (check.message ?? '') : null);
+          // The start-up check can finish, or a slow provider answer, after the page loaded: look again.
+          if (check?.status === 'pending' || check?.status === 'slow') {
+            timer = setTimeout(load, AI_CHECK_POLL_MS);
+          }
+        })
+        .catch(() => {
+          if (!stopped) setAiMode(null);
+        });
+    };
+    load();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
   }, [signedIn]);
 
   useEffect(() => {
@@ -218,6 +239,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           >
             <strong>The AI provider is not working.</strong> {aiProblem} Creating content will fail until this is
             fixed.
+          </div>
+        )}
+        {aiMode === 'live' && aiSlow !== null && (
+          <div
+            role="status"
+            className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <strong>The AI provider is slow to answer.</strong> {aiSlow} This usually means it is busy, not
+            that the key is wrong: creating content still works, but each draft can take several minutes.
+            This notice goes away once it answers.
           </div>
         )}
         {aiMode === 'mock' && (

@@ -176,6 +176,22 @@ function spokenWords(draft: string): number {
     .filter((word) => /\w/.test(word)).length;
 }
 
+/** The words of the script's first line, the hook, which the prompt holds to 6. */
+function hookWords(draft: string): number {
+  const first = sectionOf(draft, 'script').split('\n')[0] ?? '';
+  return first
+    .replace(/\[[^\]]*\]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => /\w/.test(word)).length;
+}
+
+/** Script lines that carry a label such as "On screen:", which a narrator would read out. */
+function labelledScriptLines(draft: string): readonly string[] {
+  return sectionOf(draft, 'script')
+    .split('\n')
+    .filter((line) => /^\s*(\[[^\]]*\]\s*)?on[ -]screen\s*:/i.test(line));
+}
+
 /** About 2.5 spoken words a second: the prompt asks for 75 or fewer, and this allows a little over. */
 const MAX_SPOKEN_WORDS = 85;
 
@@ -257,7 +273,7 @@ describe.skipIf(selection === undefined)('the new draft formats on the configure
         ...drafts.map(
           (draft) => `${draft.type}: ${String(draft.body.length)} characters, ${draft.note}`,
         ),
-        `short_video script: ${String(spokenWords(drafts[2]?.body ?? ''))} spoken words (asked for 75 or fewer)`,
+        `short_video script: ${String(spokenWords(drafts[2]?.body ?? ''))} spoken words (asked for 75 or fewer), hook ${String(hookWords(drafts[2]?.body ?? ''))} words (asked for 6 or fewer)`,
         `Drafts saved in ${outputDir}`,
         '',
         `Requests (${String(requestLog.length)}):`,
@@ -285,6 +301,7 @@ describe.skipIf(selection === undefined)('the new draft formats on the configure
       expect(youtubeTitle).not.toMatch(/[<>]/);
       expect(short).toMatch(/^#{1,6}\s*Script/im);
       expect(spokenWords(short ?? '')).toBeLessThanOrEqual(MAX_SPOKEN_WORDS);
+      expect(labelledScriptLines(short ?? '')).toEqual([]);
       expect(caption.length).toBeGreaterThan(0);
       expect(caption.length).toBeLessThanOrEqual(2200);
       expect(hashtags.length).toBeLessThanOrEqual(5);

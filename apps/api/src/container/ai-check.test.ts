@@ -109,6 +109,21 @@ describe('checkAiProvider', () => {
     );
   });
 
+  it('calls a provider that has not answered in time slow, not failed', async () => {
+    const result = await checkAiProvider(target(provider(() => new Promise(() => undefined))), 20);
+
+    expect(result.status).toBe('slow');
+    expect((result as { message: string }).message).toContain(
+      'anthropic did not answer a one-word test within',
+    );
+  });
+
+  it('still reports a refusal that arrives before the time is up as a failure', async () => {
+    const result = await checkAiProvider(target(failing(401, 'invalid x-api-key')), 1_000);
+
+    expect(result.status).toBe('failed');
+  });
+
   it('explains an unreachable provider', async () => {
     const result = await checkAiProvider(
       target(failing(undefined, 'fetch failed: ECONNREFUSED 127.0.0.1:11434')),

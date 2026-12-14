@@ -169,6 +169,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Found in a browser test on Gemini's free tier** (14 December 2026):
+  - **Discovery could not suggest the newer formats.** The list of formats in its prompt was typed out by hand and missed `x_thread`, `quora_answer`, `medium_article` and `short_video`. It now comes from the domain's own list, and the prompt says a single finding suits a short format.
+  - **The draft preview left out the newer formats' fields.** A short video's box was empty, and a Medium article showed its title but not its subtitle or tags. The preview now reads tags written as a list, shows `youtube_title` and `subtitle`, and shows any other field under its own name.
+  - **Short video scripts read out directions.** The prompt asked the main beat to name "the chart, number or screen to show", and the model wrote "On screen:" into a spoken line; the opening line ran to 12 words against a limit of 6. What to show now goes only in the on-screen text, spoken lines carry no labels, and the model is told to count each beat's words. The live check fails on a labelled line and reports the opening line's length.
+  - **A slow provider was reported as broken.** When the start-up check got no answer in 30 seconds, every page said "The AI provider is not working… Creating content will fail", while drafts were written without error. A timeout is now `slow`, shown as an amber notice, the API asks once more with five minutes to answer, and the page looks again every 30 seconds so the notice clears ([ADR 0019](docs/adr/0019-verify-the-ai-provider-and-size-output-for-thinking-models.md)).
 - **Gemini has no built-in model.** The default (`gemini-2.5-flash`) is scheduled for shutdown on 16 October 2026. Set `REASONING_LLM_MODEL`; the start-up check lists the models the key can use if it is missing or wrong. The Gemini key is now sent in a header rather than the URL, and a bad key (an HTTP 400) is recognised.
 - OpenAI's o-series and GPT-5 models rejected `max_tokens`; they now get `max_completion_tokens`.
 - Output budgets allow for models that think before answering (thinking tokens count toward the limit): 16,000 tokens for drafts and 4,096 otherwise, up from 4,096 and 1,500. A draft the model cut off at its limit now ends with a visible notice.

@@ -69,6 +69,9 @@ describe('buildDraftPrompt', () => {
     expect(text).toContain('## On-screen text');
     expect(text).toContain('## Instagram caption');
     expect(text).toContain('the whole script is 75 words or fewer');
+    expect(text).toContain('no labels such as "On screen:"');
+    expect(text).toContain('a hook longer than 6 words loses the viewer');
+    expect(text).not.toContain('naming the chart, number or screen to show');
     expect(text).toContain('a first line that works as a hook on its own');
   });
 

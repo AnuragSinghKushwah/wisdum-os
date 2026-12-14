@@ -11,6 +11,7 @@ import {
   Insight,
   InsightId,
   InsightSummary,
+  OPPORTUNITY_TYPES,
   Opportunity,
   OpportunityId,
   OpportunityRationale,
@@ -487,7 +488,8 @@ export class RunReasoningPassHandler implements CommandHandler<
       'Given this observation about a person\'s captured knowledge, propose 1 to 3',
       'concrete content opportunities they could create.',
       'Respond with only a JSON array, no commentary, in this exact shape:',
-      '[{"title": "string", "type": "blog_post|linkedin_post|newsletter|youtube_script|course_module|book_chapter|architecture_document|research_paper|podcast_outline|trading_report|internal_documentation|product_specification|marketing_campaign|sales_content", "rationale": "one sentence"}]',
+      `[{"title": "string", "type": "${OPPORTUNITY_TYPES.join('|')}", "rationale": "one sentence"}]`,
+      'Short formats count as much as long ones: a single finding suits an x_thread, quora_answer or short_video, and a longer story a blog_post or medium_article.',
       '',
       ...(sourceExcerpts !== undefined
         ? [

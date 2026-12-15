@@ -16,9 +16,11 @@ CREATE TABLE voice_profiles (
 );
 
 -- Writing samples: onboarding answers, past posts, and later edit pairs.
+-- position keeps the profile's own order; two samples can share a timestamp.
 CREATE TABLE voice_samples (
     id                uuid PRIMARY KEY,
     voice_profile_id  uuid NOT NULL REFERENCES voice_profiles (id) ON DELETE CASCADE,
+    position          integer NOT NULL,
     kind              text NOT NULL,
     platform          text,
     prompt_id         text,

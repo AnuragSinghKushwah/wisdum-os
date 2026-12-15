@@ -111,14 +111,15 @@ export class PostgresVoiceProfileRepository implements VoiceProfileRepository {
         ],
       );
       await client.query('DELETE FROM voice_samples WHERE voice_profile_id = $1', [profileId]);
-      for (const sample of profile.samples) {
+      for (const [position, sample] of profile.samples.entries()) {
         await client.query(
           `INSERT INTO voice_samples (
-             id, voice_profile_id, kind, platform, prompt_id, text, created_at
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+             id, voice_profile_id, position, kind, platform, prompt_id, text, created_at
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [
             sample.getId().value(),
             profileId,
+            position,
             sample.kind,
             sample.platform,
             sample.promptId,
@@ -142,7 +143,7 @@ export class PostgresVoiceProfileRepository implements VoiceProfileRepository {
     if (profiles.rows.length === 0) return [];
     const samples = await this.pool.query<VoiceSampleRow>(
       `SELECT * FROM voice_samples WHERE voice_profile_id = ANY($1::uuid[])
-       ORDER BY created_at, id`,
+       ORDER BY voice_profile_id, position`,
       [profiles.rows.map((row) => row.id)],
     );
     return profiles.rows.map((row) =>

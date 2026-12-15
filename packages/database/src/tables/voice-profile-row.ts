@@ -20,6 +20,8 @@ export interface VoiceProfileRow {
 export interface VoiceSampleRow {
   readonly id: UUID;
   readonly voice_profile_id: UUID;
+  /** The sample's place in its profile, from 0. */
+  readonly position: number;
   readonly kind: string;
   readonly platform: string | null;
   readonly prompt_id: string | null;

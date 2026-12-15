@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '../../../../lib/api-client';
 import { fieldLabel, fieldText, readDraftFrontmatter } from '../../../../lib/draft-frontmatter';
+import { DraftStyleCheck } from './draft-style-check';
 
 interface ContentDraftDto {
   readonly id: string;
@@ -424,7 +425,17 @@ export function DraftDetailClient({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           {renderEditor()}
 
-          {error !== null && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {error !== null && (
+            <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
+
+          <DraftStyleCheck
+            draftId={draft.id}
+            savedAt={draft.updatedAt}
+            canSelect={bodyDraft === draft.body && !isPublished}
+          />
 
           {published !== null && (
             <p className="mt-1 text-sm">

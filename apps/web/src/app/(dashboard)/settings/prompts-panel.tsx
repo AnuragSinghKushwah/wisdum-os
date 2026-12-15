@@ -19,8 +19,16 @@ interface PromptView {
   readonly locked: string;
 }
 
-const GROUPS: readonly { readonly id: PromptGroup; readonly label: string; readonly hint: string }[] = [
-  { id: 'ideas', label: 'Content ideas', hint: 'How Wisdum reads your notes and suggests what to write.' },
+const GROUPS: readonly {
+  readonly id: PromptGroup;
+  readonly label: string;
+  readonly hint: string;
+}[] = [
+  {
+    id: 'ideas',
+    label: 'Content ideas',
+    hint: 'How Wisdum reads your notes and suggests what to write.',
+  },
   { id: 'drafts', label: 'Drafts', hint: 'How each kind of post, article or script is written.' },
   { id: 'checks', label: 'Checks', hint: 'The second look each draft gets before you see it.' },
   { id: 'voice', label: 'Voice', hint: 'How Wisdum learns the way you write and speak.' },
@@ -54,15 +62,18 @@ export function PromptsPanel() {
   }, [load]);
 
   const replace = (updated: PromptView) =>
-    setPrompts((current) => current.map((prompt) => (prompt.name === updated.name ? updated : prompt)));
+    setPrompts((current) =>
+      current.map((prompt) => (prompt.name === updated.name ? updated : prompt)),
+    );
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-base font-bold text-neutral-950 dark:text-white">Prompts</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Change the instructions Wisdum gives the AI. Rules that keep drafts true to your notes, and keep
-          passwords and keys out, are always added after your text and cannot be changed here.
+          Change the instructions Wisdum gives the AI. Rules that keep drafts true to your notes,
+          and keep passwords and keys out, are always added after your text and cannot be changed
+          here.
         </p>
       </div>
 
@@ -146,7 +157,9 @@ function PromptEditor({
           : await apiFetch<PromptView>(path, { method: 'DELETE' });
       onSaved(updated);
       setText(updated.text);
-      setNotice(action === 'save' && updated.edited ? 'Saved. New drafts use it.' : 'Back to the default.');
+      setNotice(
+        action === 'save' && updated.edited ? 'Saved. New drafts use it.' : 'Back to the default.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the prompt.');
     } finally {
@@ -177,7 +190,9 @@ function PromptEditor({
           {error}
         </p>
       )}
-      {notice !== null && <p className="text-xs text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {notice !== null && (
+        <p className="text-xs text-emerald-700 dark:text-emerald-400">{notice}</p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button

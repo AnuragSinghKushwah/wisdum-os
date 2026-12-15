@@ -16,6 +16,7 @@ One document per domain. A domain's documentation is its contract with the rest 
 | Organization | Accounts that group workspaces, with policies and branding | [organization.md](organization.md) |
 | Plugin | Installed plugins and their lifecycle | [plugin.md](plugin.md) |
 | Search | Search indexes, indexed sources, and ranking policy | [search.md](search.md) |
+| Voice | How each author writes and speaks: answers, samples, and the voice guide | [voice.md](voice.md) |
 | Workspace | Collaboration spaces, members, settings, and limits | [workspace.md](workspace.md) |
 
 The documents describe what the code does today. Each ends with an "Open questions" section listing real gaps, such as behaviors that exist in the domain but have no use case, so read it before building on a context.

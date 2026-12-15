@@ -47,6 +47,11 @@ export function VoiceOnboardingClient() {
   const [step, setStep] = useState<Step>('questions');
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Each step starts at the top of the page, not where the last one was scrolled to.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
   useEffect(() => {
     void (async () => {
       try {

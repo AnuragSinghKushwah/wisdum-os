@@ -116,7 +116,14 @@ export function findSlop(draft: string, options: SlopCheckOptions = {}): SlopHit
     at('pattern', `${run.count} questions in a row`, run.start, run.end);
   }
 
-  return hits.sort((a, b) => a.start - b.start || a.end - b.end);
+  // A word the author never uses may also be on the general list: report it once, as their rule.
+  const own = hits.filter((hit) => hit.kind === 'author');
+  return hits
+    .filter(
+      (hit) =>
+        hit.kind !== 'phrase' || !own.some((mine) => mine.start < hit.end && hit.start < mine.end),
+    )
+    .sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
 /**

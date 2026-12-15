@@ -29,6 +29,16 @@ describe('findSlop', () => {
     expect(hits.every((hit) => hit.kind === 'author')).toBe(true);
   });
 
+  it("reports a never-use word that is also a stock phrase once, as the author's", () => {
+    const hits = findSlop("Let's delve in. It is a game-changer.", {
+      neverUse: ['delve', 'game-changer'],
+    });
+    expect(hits.map((hit) => [hit.kind, hit.text])).toEqual([
+      ['author', 'delve'],
+      ['author', 'game-changer'],
+    ]);
+  });
+
   it('skips a stock phrase that the author or the source uses', () => {
     const text = 'Use leverage carefully. It is a robust rule.';
     expect(labels(text)).toEqual(['leverage', 'robust']);

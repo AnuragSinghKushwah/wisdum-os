@@ -90,7 +90,7 @@ export function DraftStyleCheck({
           </p>
           <ul className="mt-2 space-y-1">
             {check.hits.map((hit) => (
-              <li key={`${hit.start}-${hit.label}`}>
+              <li key={`${hit.kind}-${hit.start}-${hit.end}`}>
                 <button
                   type="button"
                   disabled={!canSelect}

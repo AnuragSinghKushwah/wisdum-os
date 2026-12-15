@@ -9,7 +9,12 @@ export type AiCheck =
    * busy provider: drafts can still work, slowly. Not a failure.
    */
   | { status: 'slow'; message: string }
-  | { status: 'failed'; message: string }
+  /**
+   * The provider refused or could not be reached. `temporary` is true for a rate limit, a used-up quota or
+   * credit, an overloaded provider or a network problem: those clear without a change to the settings, so
+   * the API asks again by itself at `recheckAt`. A wrong key or model is not temporary and is not asked again.
+   */
+  | { status: 'failed'; message: string; temporary: boolean; recheckAt?: string }
   /** The provider was supplied by the caller (a test), so nothing was asked of it. */
   | { status: 'skipped' };
 
@@ -34,6 +39,17 @@ const SETTING_FOR_PROVIDER: Readonly<Record<string, string>> = {
 export const CHECK_TIMEOUT_MS = 30_000;
 /** How long a second check waits after a slow first one, before the provider stays marked slow. */
 export const LATE_CHECK_TIMEOUT_MS = 5 * 60_000;
+/**
+ * How long to wait before each new check after a temporary failure: a minute at first, for a per-minute
+ * limit, then longer, and every 15 minutes from then on, for a daily quota that resets hours later.
+ */
+export const RECHECK_DELAYS_MS: readonly number[] = [
+  60_000,
+  2 * 60_000,
+  5 * 60_000,
+  10 * 60_000,
+  15 * 60_000,
+];
 const MAX_LISTED_MODELS = 10;
 
 function statusOf(error: unknown): number | undefined {
@@ -48,6 +64,28 @@ function messageOf(error: unknown): string {
   return error instanceof Error && error.message.length > 0 ? error.message : String(error);
 }
 
+/** The HTTP status of a provider failure, from the error or, when it carries none, from its message. */
+function httpStatusOf(error: unknown, raw: string): number | undefined {
+  const found =
+    statusOf(error) ??
+    Number(/\((\d{3})\)|\b(?:status|answered)\s+(\d{3})\b/i.exec(raw)?.slice(1).find(Boolean));
+  return Number.isNaN(found) ? undefined : found;
+}
+
+/**
+ * Whether a provider failure clears by itself: a rate limit or used-up quota (429), a busy or broken
+ * server (5xx, 408), or no connection. A rejected key, a missing or retired model, or a bad request
+ * needs someone to change a setting, so it is not temporary.
+ */
+export function isTemporaryAiFailure(error: unknown): boolean {
+  const raw = messageOf(error);
+  const status = httpStatusOf(error, raw);
+  if (status !== undefined) return status === 408 || status === 429 || status >= 500;
+  return /quota|rate limit|overloaded|high demand|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|fetch failed|timed out|Could not reach|connection error/i.test(
+    raw,
+  );
+}
+
 /**
  * Turns a provider failure into something a person can act on: which setting
  * to fix, or what is wrong with the account, instead of a raw status code.
@@ -59,9 +97,7 @@ export function describeAiFailure(
 ): string {
   const setting = SETTING_FOR_PROVIDER[target.name] ?? 'the provider settings';
   const raw = messageOf(error);
-  const status =
-    statusOf(error) ??
-    Number(/\((\d{3})\)|\b(?:status|answered)\s+(\d{3})\b/i.exec(raw)?.slice(1).find(Boolean));
+  const status = httpStatusOf(error, raw);
   const models =
     availableModels.length > 0
       ? ` Models this key can use include: ${availableModels.slice(0, MAX_LISTED_MODELS).join(', ')}.`
@@ -146,8 +182,56 @@ export async function checkAiProvider(
     if (missingModel && target.listModels !== undefined) {
       available = await target.listModels().catch(() => []);
     }
-    return { status: 'failed', message: describeAiFailure(error, target, available) };
+    return {
+      status: 'failed',
+      message: describeAiFailure(error, target, available),
+      temporary: isTemporaryAiFailure(error),
+    };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+/**
+ * Checks the provider now and keeps the result up to date, passing every new result to `record`:
+ * - no answer in 30 seconds is `slow`, and it is asked once more with five minutes to answer;
+ * - a temporary failure (see `isTemporaryAiFailure`) is asked again after `RECHECK_DELAYS_MS`, until it
+ *   answers or fails for a reason a setting must fix. The failure carries `recheckAt`, so a page can say
+ *   when, and knows to look again.
+ * Returns a function that stops any check still to come.
+ */
+export function watchAiProvider(
+  target: AiCheckTarget,
+  record: (check: AiCheck) => void,
+): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
+  const run = (timeoutMs: number): void => {
+    void checkAiProvider(target, timeoutMs).then((result) => {
+      if (stopped) return;
+      if (result.status === 'slow' && timeoutMs < LATE_CHECK_TIMEOUT_MS) {
+        record(result);
+        run(LATE_CHECK_TIMEOUT_MS);
+        return;
+      }
+      if (result.status === 'failed' && result.temporary) {
+        const delay =
+          RECHECK_DELAYS_MS[Math.min(failures, RECHECK_DELAYS_MS.length - 1)] ?? 15 * 60_000;
+        failures += 1;
+        record({ ...result, recheckAt: new Date(Date.now() + delay).toISOString() });
+        timer = setTimeout(() => {
+          run(CHECK_TIMEOUT_MS);
+        }, delay);
+        timer.unref();
+        return;
+      }
+      record(result);
+    });
+  };
+  run(CHECK_TIMEOUT_MS);
+  return () => {
+    stopped = true;
+    if (timer !== undefined) clearTimeout(timer);
+  };
 }

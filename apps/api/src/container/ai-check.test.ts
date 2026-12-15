@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LlmCompletionRequest, LlmCompletionResult, LlmProvider } from '@wisdum/platform-ai';
-import { checkAiProvider, describeAiFailure } from './ai-check.js';
+import {
+  RECHECK_DELAYS_MS,
+  checkAiProvider,
+  describeAiFailure,
+  isTemporaryAiFailure,
+  watchAiProvider,
+} from './ai-check.js';
+import type { AiCheck } from './ai-check.js';
 
 const ANSWER: LlmCompletionResult = {
   content: 'OK',
@@ -61,6 +68,7 @@ describe('checkAiProvider', () => {
     expect(result).toEqual({
       status: 'failed',
       message: 'anthropic rejected the credentials. Check ANTHROPIC_API_KEY in .env, then restart.',
+      temporary: false,
     });
   });
 
@@ -201,5 +209,139 @@ describe('describeAiFailure', () => {
     expect(
       describeAiFailure(new Error(''), { name: 'anthropic', model: 'm' }).length,
     ).toBeGreaterThan(10);
+  });
+});
+
+describe('isTemporaryAiFailure', () => {
+  const error = (status: number | undefined, message: string): Error =>
+    Object.assign(new Error(message), status === undefined ? {} : { status });
+
+  it('treats a rate limit, a used-up quota, a busy server and no connection as temporary', () => {
+    expect(isTemporaryAiFailure(error(429, 'You exceeded your current quota'))).toBe(true);
+    expect(isTemporaryAiFailure(error(503, 'overloaded'))).toBe(true);
+    expect(isTemporaryAiFailure(error(undefined, 'Gemini API error (503): high demand'))).toBe(
+      true,
+    );
+    expect(
+      isTemporaryAiFailure(error(undefined, 'fetch failed: ECONNREFUSED 127.0.0.1:11434')),
+    ).toBe(true);
+  });
+
+  it('treats a rejected key, a missing or retired model and a bad request as needing a fix', () => {
+    expect(isTemporaryAiFailure(error(401, 'invalid x-api-key'))).toBe(false);
+    expect(isTemporaryAiFailure(error(404, 'model not found'))).toBe(false);
+    expect(isTemporaryAiFailure(error(410, 'gone'))).toBe(false);
+    expect(
+      isTemporaryAiFailure(error(400, 'API key not valid. Please pass a valid API key.')),
+    ).toBe(false);
+    expect(
+      isTemporaryAiFailure(error(undefined, 'No Gemini model is set. Set REASONING_LLM_MODEL')),
+    ).toBe(false);
+  });
+});
+
+describe('watchAiProvider', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A provider that gives each answer in turn, then keeps giving the last one: an error to throw, or OK. */
+  function answering(answers: (Error | 'ok')[]): { llm: LlmProvider; calls: () => number } {
+    let calls = 0;
+    const llm = provider(() => {
+      const answer = answers[Math.min(calls, answers.length - 1)];
+      calls += 1;
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(ANSWER);
+    });
+    return { llm, calls: () => calls };
+  }
+
+  const quota = (): Error =>
+    Object.assign(new Error('You exceeded your current quota'), { status: 429 });
+  const firstDelay = RECHECK_DELAYS_MS[0] ?? 0;
+
+  it('checks a temporary failure again by itself, and stops once the provider answers', async () => {
+    vi.useFakeTimers();
+    const { llm, calls } = answering([quota(), 'ok']);
+    const seen: AiCheck[] = [];
+    const stop = watchAiProvider(target(llm), (check) => seen.push(check));
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ status: 'failed', temporary: true });
+    expect(Date.parse((seen[0] as { recheckAt: string }).recheckAt) - Date.now()).toBe(firstDelay);
+
+    await vi.advanceTimersByTimeAsync(firstDelay);
+    expect(calls()).toBe(2);
+    expect(seen.at(-1)?.status).toBe('ok');
+
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    stop();
+    expect(calls()).toBe(2);
+  });
+
+  it('waits longer after each failure, up to the longest wait', async () => {
+    vi.useFakeTimers();
+    const { llm } = answering([quota()]);
+    const waits: number[] = [];
+    const stop = watchAiProvider(target(llm), (check) => {
+      if (check.status === 'failed' && check.recheckAt !== undefined) {
+        waits.push(Date.parse(check.recheckAt) - Date.now());
+      }
+    });
+
+    for (const delay of [0, ...RECHECK_DELAYS_MS, 15 * 60_000])
+      await vi.advanceTimersByTimeAsync(delay);
+    stop();
+
+    expect(waits).toEqual([...RECHECK_DELAYS_MS, 15 * 60_000, 15 * 60_000]);
+  });
+
+  it('does not ask again when a setting must be fixed', async () => {
+    vi.useFakeTimers();
+    const { llm, calls } = answering([
+      Object.assign(new Error('invalid x-api-key'), { status: 401 }),
+    ]);
+    const seen: AiCheck[] = [];
+    const stop = watchAiProvider(target(llm), (check) => seen.push(check));
+
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    stop();
+
+    expect(calls()).toBe(1);
+    expect(seen).toEqual([expect.objectContaining({ status: 'failed', temporary: false })]);
+    expect(seen[0]).not.toHaveProperty('recheckAt');
+  });
+
+  it('asks nothing more once stopped', async () => {
+    vi.useFakeTimers();
+    const { llm, calls } = answering([quota()]);
+    const stop = watchAiProvider(target(llm), () => undefined);
+
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+
+    expect(calls()).toBe(1);
+  });
+
+  it('gives a slow provider five more minutes, as before', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const llm = provider(() => {
+      calls += 1;
+      return calls === 1
+        ? new Promise<LlmCompletionResult>(() => undefined)
+        : new Promise<LlmCompletionResult>((resolve) => setTimeout(() => resolve(ANSWER), 60_000));
+    });
+    const seen: string[] = [];
+    const stop = watchAiProvider(target(llm), (check) => seen.push(check.status));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(seen).toEqual(['slow']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    stop();
+
+    expect(seen).toEqual(['slow', 'ok']);
   });
 });

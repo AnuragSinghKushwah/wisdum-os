@@ -144,7 +144,7 @@ Reports whether a real model backs content generation. Needs `dashboard:read`. T
 | `pending` | The check has not finished yet. |
 | `ok` | The provider answered; `latencyMs` says how fast. |
 | `slow` | No answer within 30 seconds. A wrong key or model is refused at once, so this usually means a busy provider: drafts still work, slowly. The API asks once more with five minutes to answer, and the status changes when it does. `message` says what happened. |
-| `failed` | The key, the model or the account was refused, or the provider could not be reached. `message` says which setting to fix. |
+| `failed` | The key, the model or the account was refused, or the provider could not be reached. `message` says what to fix. `temporary` is `true` for a rate limit, a used-up quota or credit, an overloaded provider (`5xx`) or no connection: those clear without a change to the settings, so the API checks again by itself at `recheckAt` (an ISO time), after 1, 2, 5 and 10 minutes and then every 15 minutes, until the provider answers. A rejected key or a missing or retired model is `temporary: false`, has no `recheckAt`, and is not checked again until the API restarts. |
 | `skipped` | `WISDUM_AI_CHECK=false`, or a test supplied the provider. |
 
-The web app shows a red notice for `failed`, an amber one for `slow`, and asks again every 30 seconds while the status is `pending` or `slow`.
+The web app shows a red notice for `failed` (saying when the next check is, when there is a `recheckAt`), an amber one for `slow`, and asks again every 30 seconds while the status is `pending` or `slow`, or `failed` with a `recheckAt`.

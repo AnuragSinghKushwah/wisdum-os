@@ -65,7 +65,9 @@ None; domain events are published only, and the SSE endpoint is the only subscri
 
 ## Use cases
 
-Commands `startConversationCommand` and `appendMessageCommand`, query `getConversationQuery`, and the `ConversationReadModel` port, in [`packages/application/src/ai/`](../../packages/application/src/ai/). Only conversations have use cases. The turn endpoint calls the conversation runtime in `platform/ai`, which builds context, calls the configured model, and appends the reply.
+Commands `startConversationCommand` and `appendMessageCommand`, query `getConversationQuery`, and the `ConversationReadModel` port, in [`packages/application/src/ai/`](../../packages/application/src/ai/).
+
+**Editable prompts ([ADR 0025](../adr/0025-editable-prompts-with-locked-guardrails.md)).** `PromptCatalog` is the one place the drafting, reasoning and voice code reads its instructions from: `text(tenantId, name, values)` returns the tenant's `PromptTemplate` when one is saved, else the default from the code's prompt registry. A saved template holds only the editable part; the locked rules are added by the prompt builders after it. `listPromptsQuery`, `savePromptCommand` (rejects unknown `{{variables}}`, empty or over-long text, and secrets) and `resetPromptCommand` (deletes the template) back the prompt routes. The turn endpoint calls the conversation runtime in `platform/ai`, which builds context, calls the configured model, and appends the reply.
 
 ## Specifications
 
@@ -79,8 +81,11 @@ Commands `startConversationCommand` and `appendMessageCommand`, query `getConver
 | `GET` | `/v1/conversations/:id` | Fetch a conversation. |
 | `POST` | `/v1/conversations/:id/messages` | Append a message. |
 | `POST` | `/v1/conversations/:id/turns` | Run a model turn. Fails with a configuration error when no AI provider key is set. |
+| `GET` | `/v1/prompts` | List the editable prompts. |
+| `PUT` | `/v1/prompts/:name` | Save the tenant's version of a prompt. |
+| `DELETE` | `/v1/prompts/:name` | Go back to the default. |
 
-Details: [docs/api/ai.md](../api/ai.md). Routes are in `apps/api/src/routes/ai-routes.ts`.
+Details: [docs/api/ai.md](../api/ai.md). Routes are in `apps/api/src/routes/ai-routes.ts` and `prompt-routes.ts`.
 
 ## Persistence
 
@@ -92,6 +97,6 @@ Repository ports: `AIProviderRepository` (`findById`, `findByName`, `findAll`, `
 
 ## Open questions
 
-- **Providers, models, and prompt templates are modelled but unused.** No use case, route, or composition code registers an `AIProvider` or `AIModel`, creates a `PromptTemplate`, or renders one. The runtime selects its provider from environment variables, not from this catalog, so the registered-provider concept is not yet connected to what actually runs.
+- **Providers and models are modelled but unused.** No use case, route, or composition code registers an `AIProvider` or `AIModel`. The runtime selects its provider from environment variables, not from this catalog, so the registered-provider concept is not yet connected to what actually runs.
 - `retitle` and `archive` on a conversation have no use case or route.
 - The domain describes providers as arriving as plugins, but the current provider adapters are built into `platform/ai` ([ADR 0013](../adr/0013-plugin-system-sdk-runtime-and-sandbox.md)).

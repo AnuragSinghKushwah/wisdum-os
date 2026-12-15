@@ -6,7 +6,7 @@ import {
   VoiceSampleId,
 } from '@wisdum/domain';
 import type { Clock, VoiceAnswers, VoiceProfileRepository } from '@wisdum/domain';
-import { ConfigurationError, ValidationError } from '@wisdum/errors';
+import { AiProviderError, ConfigurationError, ValidationError } from '@wisdum/errors';
 import type { TenantId, UUID } from '@wisdum/types';
 import type { PromptCatalog } from '../../ai/services/prompt-catalog.js';
 import { cleanModelOutput } from '../../opportunity/services/clean-model-output.js';
@@ -256,7 +256,7 @@ export class BuildVoiceGuideHandler implements CommandHandler<
       MAX_VOICE_GUIDE_LENGTH,
     );
     if (guide.length === 0) {
-      throw new Error('The model returned an empty voice guide. Try again.');
+      throw new AiProviderError('The AI returned an empty voice guide. Try again.');
     }
     profile.useBuiltGuide(guide, this.deps.clock, { overwrite: true });
     return persist(this.deps, profile);

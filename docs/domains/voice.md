@@ -64,7 +64,13 @@ None.
 
 ## Use cases
 
-Built with the onboarding and voice guide work; see ADR 0024.
+In [`packages/application/src/voice/`](../../packages/application/src/voice/). Every command is scoped to one author (`tenantId` and `userId`).
+
+- **Onboarding content:** `VOICE_ONBOARDING` holds the questionnaire and the writing prompts as data, versioned by `ONBOARDING_VERSION`.
+- **Answer and write:** `saveVoiceAnswersCommand` checks each answer against its question; `addVoiceSampleCommand` and `removeVoiceSampleCommand` manage samples. All text passes the secret guard first ([ADR 0026](../adr/0026-secret-guard-on-model-calls-and-content.md)).
+- **Build the guide:** `buildVoiceGuideCommand` measures the samples in code (`measureVoice`: sentence length, questions, emojis, hashtags, em dashes, first person, how much Hindi and in which script), then makes one model call with the editable prompt `voice.build-guide`. It needs at least 3 samples, refuses the offline mock model, and will not replace a guide the author edited unless told to.
+- **Edit the guide:** `saveVoiceGuideCommand`.
+- **Use it in every draft:** `ProfileAuthorVoiceReader` implements the opportunity context's `AuthorVoiceReader` port. It returns the guide, up to 3 examples (same platform first, then spoken pieces, newest first, about 1,200 characters each), the "never use" and "never say" lists, and the author's habits for the slop check. A request with no author (agent tasks) uses the tenant's profile when there is exactly one.
 
 ## Specifications
 
@@ -72,7 +78,17 @@ None.
 
 ## API surface
 
-Built with the voice routes; see ADR 0024.
+| Method | Path | Behavior |
+| --- | --- | --- |
+| `GET` | `/v1/voice/onboarding` | The questions and writing prompts. |
+| `GET` | `/v1/voice/profile` | The caller's profile, or `null`. |
+| `PUT` | `/v1/voice/profile/answers` | Save answers. |
+| `POST` | `/v1/voice/profile/samples` | Add a sample. |
+| `DELETE` | `/v1/voice/profile/samples/:id` | Remove a sample. |
+| `POST` | `/v1/voice/profile/guide/build` | Build the guide with the model. |
+| `PUT` | `/v1/voice/profile/guide` | Save the author's guide. |
+
+All need `voice:manage` and act on the signed-in author's own profile. Details: [docs/api/voice.md](../api/voice.md). Routes are in `apps/api/src/routes/voice-routes.ts`; the web app's onboarding is at `/onboarding/voice` and the guide is also editable under Settings → Voice.
 
 ## Persistence
 

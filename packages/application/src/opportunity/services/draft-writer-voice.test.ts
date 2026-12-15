@@ -165,3 +165,87 @@ describe('buildDraftPrompt voice section', () => {
     expect(prompt).not.toContain('Never say');
   });
 });
+
+class ScriptedLlm implements LlmCompletionPort {
+  readonly prompts: string[] = [];
+  constructor(private readonly replies: string[]) {}
+  complete(prompt: string): Promise<string> {
+    this.prompts.push(prompt);
+    return Promise.resolve(this.replies.shift() ?? '');
+  }
+}
+
+describe('DraftWriter slop check', () => {
+  const sloppy = 'Let us delve into planning. Plan before you trade, every single time.';
+  const clean = 'Let us look at planning. Plan before you trade, every single time.';
+
+  it('replaces AI-sounding phrases with one more request', async () => {
+    const llm = new ScriptedLlm([sloppy, clean]);
+    const body = await new DraftWriter(llm, sources, { slopCheck: true }).write({
+      ...request,
+      type: 'blog_post',
+    });
+    expect(body).toBe(clean);
+    expect(llm.prompts).toHaveLength(2);
+    expect(llm.prompts[1]).toContain('"delve"');
+  });
+
+  it("also replaces the author's own never-use words", async () => {
+    const llm = new ScriptedLlm([
+      'Plan first, yaar. Zabardast results follow every time.',
+      'Plan first, yaar. Good results follow every time.',
+    ]);
+    const voice = { ...VOICE, neverUse: ['zabardast'] };
+    const body = await new DraftWriter(
+      llm,
+      sources,
+      { slopCheck: true },
+      new PromptCatalog(),
+      new RecordingVoices(voice),
+    ).write({ ...request, type: 'blog_post' });
+    expect(body).toBe('Plan first, yaar. Good results follow every time.');
+  });
+
+  it('makes no extra request for a clean draft, or when the check is off', async () => {
+    const cleanLlm = new ScriptedLlm([clean]);
+    await new DraftWriter(cleanLlm, sources, { slopCheck: true }).write({
+      ...request,
+      type: 'blog_post',
+    });
+    expect(cleanLlm.prompts).toHaveLength(1);
+
+    const offLlm = new ScriptedLlm([sloppy]);
+    const body = await new DraftWriter(offLlm, sources, {}).write({
+      ...request,
+      type: 'blog_post',
+    });
+    expect(offLlm.prompts).toHaveLength(1);
+    expect(body).toBe(sloppy);
+  });
+
+  it('keeps the draft, and says why, when the fix is not usable', async () => {
+    const reasons: string[] = [];
+    const llm = new ScriptedLlm([sloppy, 'Short.']);
+    const body = await new DraftWriter(llm, sources, {
+      slopCheck: true,
+      onSlopFixSkipped: (reason) => reasons.push(reason),
+    }).write({ ...request, type: 'blog_post' });
+    expect(body).toBe(sloppy);
+    expect(reasons).toEqual(['the fix changed the length of the draft too much']);
+  });
+
+  it('does not flag a word the source uses', async () => {
+    const leverageSources = {
+      load: () =>
+        Promise.resolve([
+          { knowledgeId: 'k', title: 'n', text: 'Leverage magnifies losses.', truncated: false },
+        ]),
+    } as unknown as SourceMaterialLoader;
+    const llm = new ScriptedLlm(['High leverage magnifies losses, so size small every time.']);
+    await new DraftWriter(llm, leverageSources, { slopCheck: true }).write({
+      ...request,
+      type: 'blog_post',
+    });
+    expect(llm.prompts).toHaveLength(1);
+  });
+});

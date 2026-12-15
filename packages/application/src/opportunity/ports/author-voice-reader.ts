@@ -6,6 +6,13 @@ export interface VoiceExample {
   readonly text: string;
 }
 
+/** How often the author uses things a model tends to overuse, per 100 words of their samples. */
+export interface VoiceHabits {
+  readonly emDashesPer100Words: number;
+  readonly emojisPer100Words: number;
+  readonly hashtagsPer100Words: number;
+}
+
 /** What a draft needs to sound like its author (ADR 0024). */
 export interface AuthorVoice {
   /** The author's voice guide, in Markdown under fixed headings. */
@@ -16,6 +23,13 @@ export interface AuthorVoice {
   readonly neverUse: readonly string[];
   /** Things never to say in the author's name. */
   readonly neverSay: readonly string[];
+  /** Measured from the samples, so the slop check does not flag what the author really does. */
+  readonly habits?: VoiceHabits;
+  /**
+   * All of the author's samples, joined. A word on the slop list that the author uses themselves is
+   * their voice, not slop, so the check leaves it alone.
+   */
+  readonly ownWriting?: string;
 }
 
 /**

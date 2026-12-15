@@ -1,4 +1,5 @@
 import {
+  checkDraftStyleQuery,
   createOpportunityCommand,
   dismissOpportunityCommand,
   generateContentDraftCommand,
@@ -168,6 +169,18 @@ export function registerOpportunityRoutes(
     const { id } = request.params as { id: string };
     return handlers.getDraft.execute(getContentDraftQuery({ tenantId, draftId: id }));
   });
+
+  app.get(
+    '/v1/drafts/:id/style-check',
+    { schema: { params: draftIdParamsSchema } },
+    async (request) => {
+      const tenantId = requireTenantId(request);
+      const { id } = request.params as { id: string };
+      return handlers.checkDraftStyle.execute(
+        checkDraftStyleQuery({ tenantId, draftId: id, ...authorOf(request) }),
+      );
+    },
+  );
 
   app.put(
     '/v1/drafts/:id',

@@ -12,6 +12,7 @@ import {
   ListContentDraftsHandler,
   ListOpportunitiesHandler,
   ListPublishedContentHandler,
+  CheckDraftStyleHandler,
   PublishContentDraftHandler,
   RegenerateContentDraftHandler,
   SourceMaterialLoader,
@@ -141,6 +142,10 @@ export class OpportunityModule implements KernelModule {
         reviewDrafts: optionalEnv('WISDUM_DRAFT_REVIEW', 'true') !== 'false',
         onReviewSkipped: (reason) =>
           createLogger('opportunity').warn('Draft saved without the source check', { reason }),
+        // Replaces AI-sounding phrases in a draft that has any (ADR 0024); WISDUM_SLOP_CHECK=false skips it.
+        slopCheck: optionalEnv('WISDUM_SLOP_CHECK', 'true') !== 'false',
+        onSlopFixSkipped: (reason) =>
+          createLogger('opportunity').warn('Draft saved with AI-sounding phrases', { reason }),
       },
       container.resolve(PROMPT_CATALOG),
       container.resolve(AUTHOR_VOICE_READER),
@@ -195,6 +200,13 @@ export class OpportunityModule implements KernelModule {
       ),
       getPublished: new GetPublishedContentHandler(published),
       listPublished: new ListPublishedContentHandler(published),
+      checkDraftStyle: new CheckDraftStyleHandler(
+        drafts,
+        opportunities,
+        insights,
+        sources,
+        container.resolve(AUTHOR_VOICE_READER),
+      ),
     };
     container.registerValue(OPPORTUNITY_HANDLERS, handlers);
     container.registerValue(OPPORTUNITY_REPOSITORY, opportunities);

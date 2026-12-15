@@ -65,6 +65,7 @@ import type {
   ListOpportunitiesHandler,
   ListPluginsHandler,
   ListPublishedContentHandler,
+  CheckDraftStyleHandler,
   ListWorkspacesHandler,
   PublishContentDraftHandler,
   PublishKnowledgeHandler,
@@ -285,6 +286,7 @@ export interface OpportunityHandlers {
   readonly publishDraft: PublishContentDraftHandler;
   readonly getPublished: GetPublishedContentHandler;
   readonly listPublished: ListPublishedContentHandler;
+  readonly checkDraftStyle: CheckDraftStyleHandler;
 }
 export const OPPORTUNITY_HANDLERS = createToken<OpportunityHandlers>('api.opportunity-handlers');
 /**

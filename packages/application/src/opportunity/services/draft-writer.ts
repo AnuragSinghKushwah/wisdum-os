@@ -9,6 +9,9 @@ import {
 import { cleanModelOutput } from './clean-model-output.js';
 import { SOURCE_REVIEW_PROMPT, buildDraftReviewPrompt, judgeReview } from './draft-review.js';
 import { fitToPlatform } from './platform-fit.js';
+import { findSlop } from './slop-check.js';
+import type { SlopCheckOptions } from './slop-check.js';
+import { SLOP_FIX_PROMPT, buildSlopFixPrompt, judgeSlopFix } from './slop-fix.js';
 import type { AuthorVoiceReader } from '../ports/author-voice-reader.js';
 import type { SourceExcerpt, SourceMaterialLoader } from './source-material-loader.js';
 
@@ -27,6 +30,13 @@ export interface DraftWriterOptions {
   readonly reviewDrafts?: boolean;
   /** Told why a draft was saved unreviewed (the review failed, or its result was not usable). */
   readonly onReviewSkipped?: (reason: string) => void;
+  /**
+   * Look for AI-sounding phrases and the author's "never use" words, and when there are any, have
+   * the model replace just those (ADR 0024). One more request, only for drafts that need it.
+   */
+  readonly slopCheck?: boolean;
+  /** Told why a draft kept its AI-sounding phrases (the fix failed, or its result was not usable). */
+  readonly onSlopFixSkipped?: (reason: string) => void;
 }
 
 /** What a draft is written from. */
@@ -100,6 +110,15 @@ export class DraftWriter {
     if (this.options.reviewDrafts === true && sources.length > 0 && !this.usesMockModel) {
       bodyText = await this.reviewAgainstSources(request.tenantId, sources, bodyText);
     }
+    if (this.options.slopCheck === true && !this.usesMockModel) {
+      bodyText = await this.removeSlop(request.tenantId, bodyText, {
+        neverUse: voice?.neverUse ?? [],
+        ...(voice?.habits !== undefined ? { habits: voice.habits } : {}),
+        allowedText: [voice?.ownWriting ?? '', ...sources.map((source) => source.text)].join(
+          '\n\n',
+        ),
+      });
+    }
     // Platforms reject text past their hard limits (an X post over 280 characters, a YouTube title
     // over 100, more than five Medium tags) and models write it anyway, so drafts are fitted in
     // code. The offline demo model's canned sample text is left as it is.
@@ -132,6 +151,35 @@ export class DraftWriter {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.options.onReviewSkipped?.(`the review failed: ${reason}`);
+    }
+    return draft;
+  }
+
+  /**
+   * Has the model replace the AI-sounding phrases found in code. A fix that fails, or that changes
+   * more than it should, leaves the draft as it was and says why; it never fails the draft.
+   */
+  private async removeSlop(
+    tenantId: TenantId,
+    draft: string,
+    options: SlopCheckOptions,
+  ): Promise<string> {
+    const hits = findSlop(draft, options);
+    if (hits.length === 0) return draft;
+    try {
+      const instructions = await this.prompts.text(tenantId, SLOP_FIX_PROMPT);
+      const fixed = cleanModelOutput(
+        await this.llm.complete(buildSlopFixPrompt(draft, hits, instructions), {
+          maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS,
+          markTruncation: true,
+        }),
+      );
+      const verdict = judgeSlopFix(draft, fixed, hits.length, findSlop(fixed, options).length);
+      if (verdict.accepted) return verdict.text;
+      this.options.onSlopFixSkipped?.(verdict.reason);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.options.onSlopFixSkipped?.(`the fix failed: ${reason}`);
     }
     return draft;
   }

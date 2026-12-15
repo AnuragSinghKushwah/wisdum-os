@@ -5,6 +5,7 @@ import type {
   AuthorVoiceReader,
   VoiceExample,
 } from '../../opportunity/ports/author-voice-reader.js';
+import { measureVoice } from './voice-stats.js';
 
 /** How many of the author's samples go into a draft prompt, and how long each may be. */
 export const MAX_VOICE_EXAMPLES = 3;
@@ -29,11 +30,21 @@ export class ProfileAuthorVoiceReader implements AuthorVoiceReader {
   ): Promise<AuthorVoice | undefined> {
     const profile = await this.findProfile(tenantId, authorUserId);
     if (profile === undefined || !profile.isReady || profile.guide === null) return undefined;
+    const texts = profile.samples
+      .filter((sample) => sample.kind !== 'edit_pair')
+      .map((sample) => sample.text);
+    const stats = measureVoice(texts);
     return {
       guide: profile.guide,
       examples: pickExamples(profile.samples, platform),
       neverUse: listAnswer(profile, 'never-use'),
       neverSay: listAnswer(profile, 'never-say'),
+      habits: {
+        emDashesPer100Words: stats.emDashesPer100Words,
+        emojisPer100Words: stats.emojisPer100Words,
+        hashtagsPer100Words: stats.hashtagsPer100Words,
+      },
+      ownWriting: texts.join('\n\n'),
     };
   }
 

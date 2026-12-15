@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../lib/auth-context';
 import { apiFetch } from '../../../lib/api-client';
+import { PromptsPanel } from './prompts-panel';
 
 interface ApiKeyDto {
   readonly id: string;
@@ -26,7 +27,9 @@ const KEY_SCOPES: readonly { readonly value: string; readonly label: string }[] 
 
 export default function SettingsPage() {
   const { session } = useAuth();
-  const [activeTab, setActiveTab] = useState<'profile' | 'api' | 'ai' | 'notifications'>('profile');
+  const [activeTab, setActiveTab] = useState<
+    'profile' | 'api' | 'ai' | 'prompts' | 'notifications'
+  >('profile');
 
   // API Keys states
   const [apiKeys, setApiKeys] = useState<readonly ApiKeyDto[]>([]);
@@ -108,7 +111,7 @@ export default function SettingsPage() {
       {/* Tab Navigation */}
       <div className="flex items-center border-b border-neutral-100 dark:border-neutral-800/80 pb-3">
         <nav className="flex space-x-2" aria-label="Tabs">
-          {(['profile', 'api', 'ai', 'notifications'] as const).map((tab) => {
+          {(['profile', 'api', 'ai', 'prompts', 'notifications'] as const).map((tab) => {
             const isActive = activeTab === tab;
             return (
               <button
@@ -323,6 +326,8 @@ export default function SettingsPage() {
             </div>
           </div>
         )}
+
+        {activeTab === 'prompts' && <PromptsPanel />}
 
         {activeTab === 'notifications' && (
           <div className="space-y-6">

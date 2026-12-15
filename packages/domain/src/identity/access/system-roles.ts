@@ -43,6 +43,8 @@ const MEMBER: readonly CatalogPermission[] = [
   'opportunity:write',
   'reasoning:run',
   'user:read',
+  // Their own voice profile only: every voice route acts on the signed-in author (ADR 0024).
+  'voice:manage',
 ];
 
 const RESOURCES = catalogResources();

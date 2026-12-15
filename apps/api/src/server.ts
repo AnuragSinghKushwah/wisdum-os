@@ -35,6 +35,7 @@ import {
 import {
   AI_HANDLERS,
   PROMPT_HANDLERS,
+  VOICE_HANDLERS,
   CONVERSATION_RUNTIME,
   DOCUMENT_HANDLERS,
   IDENTITY_HANDLERS,
@@ -72,6 +73,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import {
   registerAiRoutes,
   registerPromptRoutes,
+  registerVoiceRoutes,
   registerDocumentRoutes,
   registerIdentityRoutes,
   registerKnowledgeRoutes,
@@ -232,6 +234,7 @@ export async function buildServer(options: { readonly llm?: LlmSelection } = {})
     kernel.container.resolve(CONVERSATION_RUNTIME),
   );
   registerPromptRoutes(app, kernel.container.resolve(PROMPT_HANDLERS));
+  registerVoiceRoutes(app, kernel.container.resolve(VOICE_HANDLERS));
   registerOpportunityRoutes(
     app,
     kernel.container.resolve(OPPORTUNITY_HANDLERS),

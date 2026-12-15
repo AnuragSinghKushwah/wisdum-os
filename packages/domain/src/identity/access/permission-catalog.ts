@@ -24,6 +24,7 @@ export const PERMISSION_CATALOG = {
   search: ['read'],
   'search-index': ['manage'],
   user: ['read', 'manage'],
+  voice: ['manage'],
   workspace: ['read', 'write', 'manage'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 

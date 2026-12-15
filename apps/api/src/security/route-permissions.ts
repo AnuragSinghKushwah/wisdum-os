@@ -48,6 +48,14 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, Requirement>> = {
   'GET /v1/prompts': 'prompt:read',
   'PUT /v1/prompts/:name': 'prompt:manage',
   'DELETE /v1/prompts/:name': 'prompt:manage',
+  // The signed-in author's own voice profile (ADR 0024)
+  'GET /v1/voice/onboarding': 'voice:manage',
+  'GET /v1/voice/profile': 'voice:manage',
+  'PUT /v1/voice/profile/answers': 'voice:manage',
+  'POST /v1/voice/profile/samples': 'voice:manage',
+  'DELETE /v1/voice/profile/samples/:id': 'voice:manage',
+  'POST /v1/voice/profile/guide/build': 'voice:manage',
+  'PUT /v1/voice/profile/guide': 'voice:manage',
 
   // Knowledge graph
   'GET /v1/graph': 'graph:read',

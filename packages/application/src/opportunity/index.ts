@@ -2,6 +2,7 @@ export * from './dto/opportunity-dto.js';
 export * from './dto/content-draft-dto.js';
 export * from './dto/published-content-dto.js';
 export * from './ports/opportunity-read-model.js';
+export * from './ports/author-voice-reader.js';
 export * from './commands/create-opportunity-command.js';
 export * from './commands/dismiss-opportunity-command.js';
 export * from './commands/generate-content-draft-command.js';

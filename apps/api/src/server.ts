@@ -10,6 +10,7 @@ import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import {
   AiModule,
+  VoiceModule,
   CoreModule,
   DocumentModule,
   GithubModule,
@@ -115,6 +116,7 @@ export async function buildServer(options: { readonly llm?: LlmSelection } = {})
     .use(new OrganizationModule())
     .use(new PluginModule())
     .use(new AiModule())
+    .use(new VoiceModule())
     .use(new SearchModule())
     .use(new OpportunityModule())
     .use(new ReasoningModule())

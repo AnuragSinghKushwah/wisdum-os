@@ -9,6 +9,7 @@ import {
 import { cleanModelOutput } from './clean-model-output.js';
 import { SOURCE_REVIEW_PROMPT, buildDraftReviewPrompt, judgeReview } from './draft-review.js';
 import { fitToPlatform } from './platform-fit.js';
+import type { AuthorVoiceReader } from '../ports/author-voice-reader.js';
 import type { SourceExcerpt, SourceMaterialLoader } from './source-material-loader.js';
 
 /**
@@ -39,7 +40,14 @@ export interface DraftWriteRequest {
   readonly sourceKnowledgeIds: readonly string[];
   /** Free-text steer from the author, e.g. the angle or audience. */
   readonly instructions: string | undefined;
+  /** The author the draft is written for, so it is written in their voice (ADR 0024). */
+  readonly authorUserId?: string;
 }
+
+/** For callers that have no voice profiles to read: drafts are written without a voice. */
+const NO_AUTHOR_VOICE: AuthorVoiceReader = {
+  forAuthor: () => Promise.resolve(undefined),
+};
 
 /**
  * Writes the text of a draft: loads the author's source, asks the model, has it checked against the
@@ -52,6 +60,7 @@ export class DraftWriter {
     private readonly sources: SourceMaterialLoader,
     private readonly options: DraftWriterOptions = {},
     private readonly prompts: PromptCatalog = new PromptCatalog(),
+    private readonly voices: AuthorVoiceReader = NO_AUTHOR_VOICE,
   ) {}
 
   /** True when the model is the offline demo one, which only returns canned sample text. */
@@ -67,6 +76,8 @@ export class DraftWriter {
       title: request.title,
     });
     const format = await this.prompts.text(request.tenantId, draftFormatPromptName(request.type));
+    // Every draft is written in the author's voice when they have one (ADR 0024).
+    const voice = await this.voices.forAuthor(request.tenantId, request.authorUserId, request.type);
 
     const rawBody = await this.llm.complete(
       buildDraftPrompt({
@@ -78,6 +89,7 @@ export class DraftWriter {
         instructions: request.instructions,
         opening,
         format,
+        voice,
       }),
       { maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS, markTruncation: true },
     );

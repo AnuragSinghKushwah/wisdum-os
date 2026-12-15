@@ -6,6 +6,7 @@ export * from './workspace-module.js';
 export * from './organization-module.js';
 export * from './plugin-module.js';
 export * from './ai-module.js';
+export * from './voice-module.js';
 export * from './search-module.js';
 export * from './opportunity-module.js';
 export * from './reasoning-module.js';
@@ -19,7 +20,3 @@ export * from './email-module.js';
 export * from './agent-module.js';
 export * from './graph-module.js';
 export * from './capture-module.js';
-
-
-
-

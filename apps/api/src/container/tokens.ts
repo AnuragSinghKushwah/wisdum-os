@@ -12,6 +12,7 @@ import type {
   ConceptRepository,
   ConceptRelationshipRepository,
   AgentTaskRepository,
+  VoiceProfileRepository,
 } from '@wisdum/domain';
 import type {
   UpdateKnowledgeHandler,
@@ -88,10 +89,17 @@ import type {
   WorkspaceReadModel,
 } from '@wisdum/application';
 import type {
+  AddVoiceSampleHandler,
+  AuthorVoiceReader,
+  BuildVoiceGuideHandler,
+  GetVoiceProfileHandler,
   ListPromptsHandler,
   PromptCatalog,
+  RemoveVoiceSampleHandler,
   ResetPromptHandler,
   SavePromptHandler,
+  SaveVoiceAnswersHandler,
+  SaveVoiceGuideHandler,
   SecretGuard,
 } from '@wisdum/application';
 import type { EventBus } from '@wisdum/events';
@@ -235,6 +243,21 @@ export interface PromptHandlers {
 export const PROMPT_HANDLERS = createToken<PromptHandlers>('api.prompt-handlers');
 /** The editable part of every prompt: the tenant's version, or the default (ADR 0025). */
 export const PROMPT_CATALOG = createToken<PromptCatalog>('api.prompt-catalog');
+/** The signed-in author's voice profile (ADR 0024). */
+export interface VoiceHandlers {
+  readonly get: GetVoiceProfileHandler;
+  readonly saveAnswers: SaveVoiceAnswersHandler;
+  readonly addSample: AddVoiceSampleHandler;
+  readonly removeSample: RemoveVoiceSampleHandler;
+  readonly buildGuide: BuildVoiceGuideHandler;
+  readonly saveGuide: SaveVoiceGuideHandler;
+}
+export const VOICE_HANDLERS = createToken<VoiceHandlers>('api.voice-handlers');
+export const VOICE_PROFILE_REPOSITORY = createToken<VoiceProfileRepository>(
+  'api.voice-profile-repository',
+);
+/** Gives every draft its author's voice; OpportunityModule passes it to the draft writer. */
+export const AUTHOR_VOICE_READER = createToken<AuthorVoiceReader>('api.author-voice-reader');
 /** Undefined when no AI provider API key is configured. */
 export const CONVERSATION_RUNTIME = createToken<ConversationRuntime | undefined>(
   'api.conversation-runtime',

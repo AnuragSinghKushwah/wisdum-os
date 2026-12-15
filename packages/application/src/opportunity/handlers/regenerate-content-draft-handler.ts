@@ -68,6 +68,7 @@ export class RegenerateContentDraftHandler implements CommandHandler<
       insightSummary: insight?.summary.value,
       sourceKnowledgeIds: insight?.sourceKnowledgeIds ?? [],
       instructions: command.instructions,
+      authorUserId: command.authorUserId,
     });
 
     draft.updateContent(draft.title, ContentBody.create(bodyText), this.clock);

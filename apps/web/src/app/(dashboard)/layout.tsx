@@ -95,7 +95,10 @@ function Icon({ type }: { type: string }) {
   );
 }
 
-/** How often the page asks again while the AI provider check is still running or the provider is slow. */
+/**
+ * How often the page asks again while the AI provider check is still running, the provider is slow, or
+ * the API is going to check a temporary failure again.
+ */
 const AI_CHECK_POLL_MS = 30_000;
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -105,6 +108,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [aiMode, setAiMode] = useState<'live' | 'mock' | null>(null);
   const [aiProblem, setAiProblem] = useState<string | null>(null);
   const [aiSlow, setAiSlow] = useState<string | null>(null);
+  /** When the API checks a temporary failure again, as a time of day; null when it will not. */
+  const [aiRecheckAt, setAiRecheckAt] = useState<string | null>(null);
 
   const signedIn = session !== null;
   useEffect(() => {
@@ -112,17 +117,24 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = (): void => {
-      apiFetch<{ ai: { mode: 'live' | 'mock'; check?: { status: string; message?: string } } }>(
-        '/v1/system/capabilities',
-      )
+      apiFetch<{
+        ai: { mode: 'live' | 'mock'; check?: { status: string; message?: string; recheckAt?: string } };
+      }>('/v1/system/capabilities')
         .then((capabilities) => {
           if (stopped) return;
           setAiMode(capabilities.ai.mode);
           const check = capabilities.ai.check;
           setAiProblem(check?.status === 'failed' ? (check.message ?? 'The AI provider check failed.') : null);
           setAiSlow(check?.status === 'slow' ? (check.message ?? '') : null);
-          // The start-up check can finish, or a slow provider answer, after the page loaded: look again.
-          if (check?.status === 'pending' || check?.status === 'slow') {
+          const recheckAt = check?.status === 'failed' ? check.recheckAt : undefined;
+          setAiRecheckAt(
+            recheckAt === undefined
+              ? null
+              : new Date(recheckAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+          );
+          // The start-up check can finish, a slow provider answer, or a temporary failure clear (a quota
+          // resetting, say) after the page loaded: look again.
+          if (check?.status === 'pending' || check?.status === 'slow' || recheckAt !== undefined) {
             timer = setTimeout(load, AI_CHECK_POLL_MS);
           }
         })
@@ -237,8 +249,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             role="alert"
             className="mb-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
           >
-            <strong>The AI provider is not working.</strong> {aiProblem} Creating content will fail until this is
-            fixed.
+            <strong>The AI provider is not working.</strong> {aiProblem}{' '}
+            {aiRecheckAt === null
+              ? 'Creating content will fail until this is fixed.'
+              : `Creating content will fail until it answers again. This looks temporary, so Wisdum checks again by itself (next at ${aiRecheckAt}), and this notice goes away once it answers.`}
           </div>
         )}
         {aiMode === 'live' && aiSlow !== null && (

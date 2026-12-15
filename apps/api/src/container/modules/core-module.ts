@@ -5,7 +5,7 @@ import { optionalEnv } from '@wisdum/config';
 import { SystemClock } from '@wisdum/domain';
 import { createLogger } from '@wisdum/logger';
 import { resolveJwtSecret } from '../../config/jwt-secret.js';
-import { LATE_CHECK_TIMEOUT_MS, checkAiProvider } from '../ai-check.js';
+import { watchAiProvider } from '../ai-check.js';
 import type { AiCheck } from '../ai-check.js';
 import { resolveRuntimeEnvironment } from '../../config/runtime-environment.js';
 import {
@@ -191,6 +191,8 @@ export class CoreModule implements KernelModule {
   private readonly redisClients: Redis[] = [];
   private selection: LlmSelection | undefined;
   private status: LlmStatus = { mode: 'mock' };
+  /** Stops the AI provider check's next re-check, if one is waiting. */
+  private stopAiCheck: (() => void) | undefined;
 
   /** `llm` replaces the environment-based provider choice; tests use it to supply a scripted model. */
   constructor(private readonly options: { readonly llm?: LlmSelection } = {}) {}
@@ -286,6 +288,10 @@ export class CoreModule implements KernelModule {
    * A provider that has not answered in 30 seconds is marked slow, not failed: free tiers are often
    * busy, and drafts still work. It is then asked once more, with five minutes to answer, so the
    * dashboard notice clears once the provider has answered.
+   *
+   * A temporary failure (a rate limit, a used-up daily quota, an overloaded provider, no connection) is
+   * asked again by itself, a minute later at first and then every 15 minutes at most, so the notice
+   * clears once the limit resets, without a restart. Only a change in what failed is logged again.
    */
   private startAiCheck(): void {
     const { selection, status } = this;
@@ -295,23 +301,31 @@ export class CoreModule implements KernelModule {
       return;
     }
     const log = createLogger('core');
+    const messageIn = (check: AiCheck): string => ('message' in check ? check.message : '');
+    let previous: AiCheck | undefined;
     const record = (result: AiCheck): void => {
       status.check = result;
+      const repeated =
+        previous !== undefined && previous.status === result.status && messageIn(previous) === messageIn(result);
+      previous = result;
+      if (repeated) return;
       if (result.status === 'ok') {
         log.info('AI provider check passed', { provider: status.provider, latencyMs: result.latencyMs });
       } else if (result.status === 'slow') {
         log.warn('AI provider is slow to answer', { provider: status.provider, reason: result.message });
       } else if (result.status === 'failed') {
-        log.error('AI provider check failed', { provider: status.provider, reason: result.message });
+        log.error('AI provider check failed', {
+          provider: status.provider,
+          reason: result.message,
+          ...(result.recheckAt === undefined ? {} : { checksAgainAt: result.recheckAt }),
+        });
       }
     };
-    void checkAiProvider(selection).then((result) => {
-      record(result);
-      if (result.status === 'slow') void checkAiProvider(selection, LATE_CHECK_TIMEOUT_MS).then(record);
-    });
+    this.stopAiCheck = watchAiProvider(selection, record);
   }
 
   async stop(container: Container): Promise<void> {
+    this.stopAiCheck?.();
     const pool = container.resolve(PG_POOL);
     await pool?.end();
     await Promise.all(this.redisClients.map((client) => client.quit()));

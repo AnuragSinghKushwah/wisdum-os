@@ -17,13 +17,13 @@ describe('GET /v1/system/capabilities', () => {
       mode: 'live',
       provider: 'anthropic',
       model: 'secret-model-name',
-      check: { status: 'failed', message: 'anthropic rejected the credentials.' },
+      check: { status: 'failed', message: 'anthropic rejected the credentials.', temporary: false },
     });
 
     expect(result.ai).toEqual({
       mode: 'live',
       provider: 'anthropic',
-      check: { status: 'failed', message: 'anthropic rejected the credentials.' },
+      check: { status: 'failed', message: 'anthropic rejected the credentials.', temporary: false },
     });
   });
 

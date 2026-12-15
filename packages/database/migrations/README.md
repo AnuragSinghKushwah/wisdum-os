@@ -38,3 +38,4 @@ come from the application's `IdGenerator` and timestamps from its `Clock`
 | `0026_add_vector_store` | `vector_records` |
 | `0027_create_agent_tasks` | `agent_tasks` |
 | `0028_create_voice_profiles` | `voice_profiles`, `voice_samples` |
+| `0029_add_content_draft_generated_body` | `content_drafts` (adds `generated_body`) |

@@ -30,6 +30,11 @@ export interface ContentDraftSnapshot {
   readonly title: ContentTitle;
   readonly body: ContentBody;
   readonly status: ContentDraftStatus;
+  /**
+   * The text as the model last wrote it, kept when the author edits the body, so their edits can be
+   * learned from later (ADR 0024). Absent for drafts written before it was kept.
+   */
+  readonly generatedBody?: ContentBody | null;
   readonly createdAt: IsoTimestamp;
   readonly updatedAt: IsoTimestamp;
 }
@@ -44,6 +49,7 @@ export class ContentDraft extends AggregateRoot<ContentDraftId> {
   private _title: ContentTitle;
   private _body: ContentBody;
   private _status: ContentDraftStatus;
+  private generated: ContentBody | null;
   private readonly _createdAt: IsoTimestamp;
   private _updatedAt: IsoTimestamp;
 
@@ -54,6 +60,7 @@ export class ContentDraft extends AggregateRoot<ContentDraftId> {
     this._title = snapshot.title;
     this._body = snapshot.body;
     this._status = snapshot.status;
+    this.generated = snapshot.generatedBody ?? null;
     this._createdAt = snapshot.createdAt;
     this._updatedAt = snapshot.updatedAt;
   }
@@ -67,6 +74,7 @@ export class ContentDraft extends AggregateRoot<ContentDraftId> {
       title: props.title,
       body: props.body,
       status: ContentDraftStatus.draft(),
+      generatedBody: props.body,
       createdAt: now,
       updatedAt: now,
     });
@@ -82,11 +90,22 @@ export class ContentDraft extends AggregateRoot<ContentDraftId> {
     return new ContentDraft(snapshot);
   }
 
-  /** Replace the draft's editable content. Only possible while still a draft. */
+  /**
+   * The author's edit of the draft's content. Only possible while still a draft. The text the model
+   * wrote is kept as it was.
+   */
   updateContent(title: ContentTitle, body: ContentBody, clock: Clock): void {
     this.ensureEditable();
     this._title = title;
     this._body = body;
+    this._updatedAt = clock.now();
+  }
+
+  /** The model wrote the body again: it replaces both the body and the kept model text. */
+  replaceWithGenerated(body: ContentBody, clock: Clock): void {
+    this.ensureEditable();
+    this._body = body;
+    this.generated = body;
     this._updatedAt = clock.now();
   }
 
@@ -125,6 +144,11 @@ export class ContentDraft extends AggregateRoot<ContentDraftId> {
 
   get status(): ContentDraftStatus {
     return this._status;
+  }
+
+  /** The text as the model last wrote it, or `null` for a draft written before it was kept. */
+  get generatedBody(): ContentBody | null {
+    return this.generated;
   }
 
   get createdAt(): IsoTimestamp {

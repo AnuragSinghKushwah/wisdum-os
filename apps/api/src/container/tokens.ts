@@ -87,7 +87,13 @@ import type {
   UserReadModel,
   WorkspaceReadModel,
 } from '@wisdum/application';
-import type { SecretGuard } from '@wisdum/application';
+import type {
+  ListPromptsHandler,
+  PromptCatalog,
+  ResetPromptHandler,
+  SavePromptHandler,
+  SecretGuard,
+} from '@wisdum/application';
 import type { EventBus } from '@wisdum/events';
 import type { ConversationRuntime, LlmProvider, EmbeddingProvider } from '@wisdum/platform-ai';
 import type { InputConnector } from '@wisdum/platform-inputs';
@@ -220,6 +226,15 @@ export interface AiHandlers {
   readonly getConversation: GetConversationHandler;
 }
 export const AI_HANDLERS = createToken<AiHandlers>('api.ai-handlers');
+
+export interface PromptHandlers {
+  readonly list: ListPromptsHandler;
+  readonly save: SavePromptHandler;
+  readonly reset: ResetPromptHandler;
+}
+export const PROMPT_HANDLERS = createToken<PromptHandlers>('api.prompt-handlers');
+/** The editable part of every prompt: the tenant's version, or the default (ADR 0025). */
+export const PROMPT_CATALOG = createToken<PromptCatalog>('api.prompt-catalog');
 /** Undefined when no AI provider API key is configured. */
 export const CONVERSATION_RUNTIME = createToken<ConversationRuntime | undefined>(
   'api.conversation-runtime',

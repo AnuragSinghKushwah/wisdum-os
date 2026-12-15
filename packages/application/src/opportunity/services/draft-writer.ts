@@ -1,8 +1,13 @@
 import type { TenantId } from '@wisdum/types';
 import type { LlmCompletionPort } from '../../shared/ports.js';
+import { PromptCatalog } from '../../ai/services/prompt-catalog.js';
 import { buildDraftPrompt } from '../prompts/draft-prompt.js';
+import {
+  DRAFT_OPENING_PROMPT,
+  draftFormatPromptName,
+} from '../prompts/draft-prompt-definitions.js';
 import { cleanModelOutput } from './clean-model-output.js';
-import { buildDraftReviewPrompt, judgeReview } from './draft-review.js';
+import { SOURCE_REVIEW_PROMPT, buildDraftReviewPrompt, judgeReview } from './draft-review.js';
 import { fitToPlatform } from './platform-fit.js';
 import type { SourceExcerpt, SourceMaterialLoader } from './source-material-loader.js';
 
@@ -46,6 +51,7 @@ export class DraftWriter {
     private readonly llm: LlmCompletionPort,
     private readonly sources: SourceMaterialLoader,
     private readonly options: DraftWriterOptions = {},
+    private readonly prompts: PromptCatalog = new PromptCatalog(),
   ) {}
 
   /** True when the model is the offline demo one, which only returns canned sample text. */
@@ -55,6 +61,12 @@ export class DraftWriter {
 
   async write(request: DraftWriteRequest): Promise<string> {
     const sources = await this.sources.load(request.tenantId, request.sourceKnowledgeIds);
+    // The opening line and the format rules are the author's to edit (ADR 0025).
+    const opening = await this.prompts.text(request.tenantId, DRAFT_OPENING_PROMPT, {
+      type: request.type.replace(/_/g, ' '),
+      title: request.title,
+    });
+    const format = await this.prompts.text(request.tenantId, draftFormatPromptName(request.type));
 
     const rawBody = await this.llm.complete(
       buildDraftPrompt({
@@ -64,6 +76,8 @@ export class DraftWriter {
         insightSummary: request.insightSummary,
         sources,
         instructions: request.instructions,
+        opening,
+        format,
       }),
       { maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS, markTruncation: true },
     );
@@ -72,7 +86,7 @@ export class DraftWriter {
       throw new Error('The model returned an empty draft. Try again.');
     }
     if (this.options.reviewDrafts === true && sources.length > 0 && !this.usesMockModel) {
-      bodyText = await this.reviewAgainstSources(sources, bodyText);
+      bodyText = await this.reviewAgainstSources(request.tenantId, sources, bodyText);
     }
     // Platforms reject text past their hard limits (an X post over 280 characters, a YouTube title
     // over 100, more than five Medium tags) and models write it anyway, so drafts are fitted in
@@ -88,12 +102,14 @@ export class DraftWriter {
    * unusable, leaves the draft as first written and says why; it never fails the draft.
    */
   private async reviewAgainstSources(
+    tenantId: TenantId,
     sources: readonly SourceExcerpt[],
     draft: string,
   ): Promise<string> {
     try {
+      const instructions = await this.prompts.text(tenantId, SOURCE_REVIEW_PROMPT);
       const reviewed = cleanModelOutput(
-        await this.llm.complete(buildDraftReviewPrompt(sources, draft), {
+        await this.llm.complete(buildDraftReviewPrompt(sources, draft, instructions), {
           maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS,
           markTruncation: true,
         }),

@@ -19,6 +19,7 @@ export const PERMISSION_CATALOG = {
   opportunity: ['read', 'write'],
   organization: ['read', 'write'],
   plugin: ['read', 'manage'],
+  prompt: ['read', 'manage'],
   reasoning: ['run'],
   search: ['read'],
   'search-index': ['manage'],

@@ -51,6 +51,7 @@ import {
   LLM_MODEL,
   LLM_PROVIDER,
   LLM_STATUS,
+  PROMPT_CATALOG,
   SECRET_GUARD,
   OPPORTUNITY_HANDLERS,
   OPPORTUNITY_REPOSITORY,
@@ -73,7 +74,7 @@ function sourceBudgetChars(): number {
 
 export class OpportunityModule implements KernelModule {
   readonly name = 'opportunity';
-  readonly dependsOn = ['core', 'plugin', 'document', 'knowledge'];
+  readonly dependsOn = ['core', 'plugin', 'document', 'knowledge', 'ai'];
 
   register(container: Container): void {
     const pool = container.resolve(PG_POOL);
@@ -131,12 +132,17 @@ export class OpportunityModule implements KernelModule {
     const providers = createPublishingProviders();
     container.registerValue(PUBLISHING_PROVIDERS, providers);
 
-    const writer = new DraftWriter(llm, sources, {
-      // One more request per draft, so drafts take longer and cost more; WISDUM_DRAFT_REVIEW=false skips it.
-      reviewDrafts: optionalEnv('WISDUM_DRAFT_REVIEW', 'true') !== 'false',
-      onReviewSkipped: (reason) =>
-        createLogger('opportunity').warn('Draft saved without the source check', { reason }),
-    });
+    const writer = new DraftWriter(
+      llm,
+      sources,
+      {
+        // One more request per draft, so drafts take longer and cost more; WISDUM_DRAFT_REVIEW=false skips it.
+        reviewDrafts: optionalEnv('WISDUM_DRAFT_REVIEW', 'true') !== 'false',
+        onReviewSkipped: (reason) =>
+          createLogger('opportunity').warn('Draft saved without the source check', { reason }),
+      },
+      container.resolve(PROMPT_CATALOG),
+    );
     const generateDraft = new GenerateContentDraftHandler(
       opportunities,
       insights,

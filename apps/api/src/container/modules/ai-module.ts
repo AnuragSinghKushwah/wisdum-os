@@ -1,16 +1,22 @@
 import {
   AppendMessageHandler,
   GetConversationHandler,
+  ListPromptsHandler,
+  PromptCatalog,
+  ResetPromptHandler,
+  SavePromptHandler,
   StartConversationHandler,
 } from '@wisdum/application';
 import type { ConversationReadModel } from '@wisdum/application';
-import type { ConversationRepository } from '@wisdum/domain';
+import type { ConversationRepository, PromptTemplateRepository } from '@wisdum/domain';
 import {
   EventBusDomainEventPublisher,
   InMemoryConversationReadModel,
   InMemoryConversationRepository,
+  InMemoryPromptTemplateRepository,
   PostgresConversationReadModel,
   PostgresConversationRepository,
+  PostgresPromptTemplateRepository,
 } from '@wisdum/infrastructure';
 import type { Container, KernelModule } from '@wisdum/kernel';
 import { AssistantConversationRuntime, TruncatingContextBuilder } from '@wisdum/platform-ai';
@@ -23,6 +29,9 @@ import {
   ID_GENERATOR,
   LLM_PROVIDER,
   PG_POOL,
+  PROMPT_CATALOG,
+  PROMPT_HANDLERS,
+  SECRET_GUARD,
 } from '../tokens.js';
 import type { AiHandlers } from '../tokens.js';
 
@@ -53,6 +62,26 @@ export class AiModule implements KernelModule {
       getConversation: new GetConversationHandler(readModel),
     };
     container.registerValue(AI_HANDLERS, handlers);
+
+    // Editable prompts (ADR 0025): the tenant's versions are stored as prompt templates.
+    const templates: PromptTemplateRepository =
+      pool !== undefined
+        ? new PostgresPromptTemplateRepository(pool)
+        : new InMemoryPromptTemplateRepository();
+    const catalog = new PromptCatalog(templates);
+    container.registerValue(PROMPT_CATALOG, catalog);
+    container.registerValue(PROMPT_HANDLERS, {
+      list: new ListPromptsHandler(catalog),
+      save: new SavePromptHandler(
+        templates,
+        catalog,
+        container.resolve(SECRET_GUARD),
+        ids,
+        events,
+        clock,
+      ),
+      reset: new ResetPromptHandler(templates, catalog),
+    });
 
     const llm = container.resolve(LLM_PROVIDER);
     const runtime: ConversationRuntime | undefined =

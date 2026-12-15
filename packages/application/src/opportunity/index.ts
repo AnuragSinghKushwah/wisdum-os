@@ -31,3 +31,4 @@ export * from './handlers/list-published-content-handler.js';
 export * from './services/draft-writer.js';
 export * from './services/source-material-loader.js';
 export * from './prompts/draft-prompt.js';
+export * from './prompts/draft-prompt-definitions.js';

@@ -27,6 +27,7 @@ const VIEWER: readonly CatalogPermission[] = [
   'opportunity:read',
   'organization:read',
   'plugin:read',
+  'prompt:read',
   'search:read',
   'workspace:read',
 ];

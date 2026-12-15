@@ -33,6 +33,7 @@ import {
 } from './container/modules/index.js';
 import {
   AI_HANDLERS,
+  PROMPT_HANDLERS,
   CONVERSATION_RUNTIME,
   DOCUMENT_HANDLERS,
   IDENTITY_HANDLERS,
@@ -69,6 +70,7 @@ import { createRoutePolicy } from './security/route-permissions.js';
 import { errorHandler } from './middleware/error-handler.js';
 import {
   registerAiRoutes,
+  registerPromptRoutes,
   registerDocumentRoutes,
   registerIdentityRoutes,
   registerKnowledgeRoutes,
@@ -85,8 +87,6 @@ import {
   registerHealthRoutes,
   registerSystemRoutes,
 } from './routes/index.js';
-
-
 
 /** A route as registered with Fastify, recorded so security policy can be checked against it. */
 export interface RegisteredRoute {
@@ -224,7 +224,12 @@ export async function buildServer(options: { readonly llm?: LlmSelection } = {})
   registerWorkspaceRoutes(app, kernel.container.resolve(WORKSPACE_HANDLERS));
   registerOrganizationRoutes(app, kernel.container.resolve(ORGANIZATION_HANDLERS));
   registerPluginRoutes(app, kernel.container.resolve(PLUGIN_HANDLERS));
-  registerAiRoutes(app, kernel.container.resolve(AI_HANDLERS), kernel.container.resolve(CONVERSATION_RUNTIME));
+  registerAiRoutes(
+    app,
+    kernel.container.resolve(AI_HANDLERS),
+    kernel.container.resolve(CONVERSATION_RUNTIME),
+  );
+  registerPromptRoutes(app, kernel.container.resolve(PROMPT_HANDLERS));
   registerOpportunityRoutes(
     app,
     kernel.container.resolve(OPPORTUNITY_HANDLERS),
@@ -232,10 +237,7 @@ export async function buildServer(options: { readonly llm?: LlmSelection } = {})
     kernel.container.resolve(INSIGHT_REPOSITORY),
     kernel.container.resolve(KNOWLEDGE_READ_MODEL),
   );
-  registerReasoningRoutes(
-    app,
-    kernel.container.resolve(REASONING_HANDLERS),
-  );
+  registerReasoningRoutes(app, kernel.container.resolve(REASONING_HANDLERS));
   registerAgentRoutes(app, kernel.container.resolve(AGENT_HANDLERS));
   registerGraphRoutes(app, kernel.container.resolve(GRAPH_HANDLERS));
   registerWebhookRoutes(app, kernel.container.resolve(CAPTURE_HANDLERS));
@@ -245,5 +247,3 @@ export async function buildServer(options: { readonly llm?: LlmSelection } = {})
 
   return { app, kernel, routes };
 }
-
-

@@ -43,6 +43,11 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, Requirement>> = {
   'POST /v1/drafts/:id/publish': 'draft:publish',
   'GET /v1/published': 'draft:read',
 
+  // Editable prompts (ADR 0025)
+  'GET /v1/prompts': 'prompt:read',
+  'PUT /v1/prompts/:name': 'prompt:manage',
+  'DELETE /v1/prompts/:name': 'prompt:manage',
+
   // Knowledge graph
   'GET /v1/graph': 'graph:read',
   'GET /v1/graph/concepts': 'graph:read',

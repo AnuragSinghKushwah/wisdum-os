@@ -31,6 +31,7 @@ import {
   REASONING_HANDLERS,
   CONCEPT_REPOSITORY,
   CONCEPT_RELATIONSHIP_REPOSITORY,
+  PROMPT_CATALOG,
 } from '../tokens.js';
 import type { ReasoningHandlers } from '../tokens.js';
 
@@ -43,7 +44,7 @@ import type { ReasoningHandlers } from '../tokens.js';
  */
 export class ReasoningModule implements KernelModule {
   readonly name = 'reasoning';
-  readonly dependsOn = ['core', 'knowledge', 'document', 'opportunity'];
+  readonly dependsOn = ['core', 'knowledge', 'document', 'opportunity', 'ai'];
 
   register(container: Container): void {
     const pool = container.resolve(PG_POOL);
@@ -86,6 +87,7 @@ export class ReasoningModule implements KernelModule {
         ids,
         events,
         clock,
+        container.resolve(PROMPT_CATALOG),
       ),
     };
     container.registerValue(REASONING_HANDLERS, handlers);

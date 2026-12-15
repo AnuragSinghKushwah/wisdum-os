@@ -87,6 +87,7 @@ import type {
   UserReadModel,
   WorkspaceReadModel,
 } from '@wisdum/application';
+import type { SecretGuard } from '@wisdum/application';
 import type { EventBus } from '@wisdum/events';
 import type { ConversationRuntime, LlmProvider, EmbeddingProvider } from '@wisdum/platform-ai';
 import type { InputConnector } from '@wisdum/platform-inputs';
@@ -112,6 +113,8 @@ export const TOKEN_SERVICE = createToken<TokenService>('api.token-service');
 export const LLM_PROVIDER = createToken<LlmProvider | undefined>('api.llm-provider');
 /** The model name matching whichever provider LLM_PROVIDER resolved to. Undefined together with it. */
 export const LLM_MODEL = createToken<string | undefined>('api.llm-model');
+/** Refuses to save or publish text holding a credential, including this server's own keys (ADR 0026). */
+export const SECRET_GUARD = createToken<SecretGuard>('api.secret-guard');
 
 /** Whether a real model backs content generation, for the capabilities endpoint and UI banner. */
 export type LlmStatus =
@@ -130,7 +133,9 @@ export const EMBEDDING_PIPELINE = createToken<EmbeddingPipeline | undefined>(
 );
 /** The model name matching whichever provider EMBEDDING_PIPELINE resolved to. */
 export const EMBEDDING_MODEL = createToken<string | undefined>('api.embedding-model');
-export const EMBEDDING_PROVIDER = createToken<EmbeddingProvider | undefined>('api.embedding-provider');
+export const EMBEDDING_PROVIDER = createToken<EmbeddingProvider | undefined>(
+  'api.embedding-provider',
+);
 export const VECTOR_STORE = createToken<VectorStore | undefined>('api.vector-store');
 
 export interface KnowledgeHandlers {
@@ -173,7 +178,9 @@ export const IDENTITY_HANDLERS = createToken<IdentityHandlers>('api.identity-han
 export const API_KEY_READ_MODEL = createToken<ApiKeyReadModel>('api.api-key-read-model');
 export const ACCESS_POLICY = createToken<AccessPolicy>('api.access-policy');
 export const USER_READ_MODEL = createToken<UserReadModel>('api.user-read-model');
-export const ORGANIZATION_READ_MODEL = createToken<OrganizationReadModel>('api.organization-read-model');
+export const ORGANIZATION_READ_MODEL = createToken<OrganizationReadModel>(
+  'api.organization-read-model',
+);
 export const WORKSPACE_READ_MODEL = createToken<WorkspaceReadModel>('api.workspace-read-model');
 
 export interface WorkspaceHandlers {
@@ -268,9 +275,8 @@ export const REASONING_HANDLERS = createToken<ReasoningHandlers>('api.reasoning-
 export const SCHEDULER = createToken<Scheduler>('api.scheduler');
 
 /** First-party input connectors, keyed by capability string (e.g. `input.github-readme`). Only registered when configured (see GithubModule). */
-export const INPUT_CONNECTORS = createToken<CapabilityRegistry<InputConnector>>(
-  'api.input-connectors',
-);
+export const INPUT_CONNECTORS =
+  createToken<CapabilityRegistry<InputConnector>>('api.input-connectors');
 
 export interface AgentHandlers {
   readonly create: CreateAgentTaskHandler;
@@ -291,4 +297,3 @@ export interface CaptureHandlers {
   readonly ingestWebhook: IngestWebhookHandler;
 }
 export const CAPTURE_HANDLERS = createToken<CaptureHandlers>('api.capture-handlers');
-

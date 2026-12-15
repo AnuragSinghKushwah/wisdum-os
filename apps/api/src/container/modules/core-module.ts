@@ -26,10 +26,18 @@ import {
   createLazyLocalFeatureExtractor,
 } from '@wisdum/platform-ai';
 import { GeminiLlmProvider, OllamaLlmProvider, listGeminiModels } from '@wisdum/platform-ai';
+import { SecretGuardEmbeddingProvider, SecretGuardLlmProvider } from '@wisdum/platform-ai';
+import type { SecretGuardOptions } from '@wisdum/platform-ai';
+import { SecretGuard } from '@wisdum/application';
+import { configuredSecrets } from '../../config/configured-secrets.js';
 import { NVIDIA_NIM_BASE_URL, NvidiaNimLlmProvider, nimChatModels } from '@wisdum/platform-ai';
 import type { EmbeddingProvider, LlmProvider } from '@wisdum/platform-ai';
 import type { InputConnector } from '@wisdum/platform-inputs';
-import { DefaultEmbeddingPipeline, FixedSizeChunker, InMemoryVectorStore } from '@wisdum/platform-search';
+import {
+  DefaultEmbeddingPipeline,
+  FixedSizeChunker,
+  InMemoryVectorStore,
+} from '@wisdum/platform-search';
 import type { EmbeddingPipeline, VectorStore } from '@wisdum/platform-search';
 import { PostgresVectorStore } from '@wisdum/infrastructure';
 import { Redis } from 'ioredis';
@@ -46,6 +54,7 @@ import {
   LLM_PROVIDER,
   LLM_STATUS,
   PG_POOL,
+  SECRET_GUARD,
   SLUG_GENERATOR,
   TOKEN_SERVICE,
 } from '../tokens.js';
@@ -201,7 +210,10 @@ export class CoreModule implements KernelModule {
     container.registerValue(CLOCK, SystemClock.instance());
     container.registerValue(ID_GENERATOR, new UuidGenerator());
     container.registerValue(SLUG_GENERATOR, new KebabSlugGenerator());
-    container.registerValue(INPUT_CONNECTORS, new CapabilityRegistry<InputConnector>('InputConnector'));
+    container.registerValue(
+      INPUT_CONNECTORS,
+      new CapabilityRegistry<InputConnector>('InputConnector'),
+    );
 
     const redisUrl = optionalEnv('REDIS_URL', '');
     let eventBus: EventBus;
@@ -227,8 +239,27 @@ export class CoreModule implements KernelModule {
     }
     container.registerValue(TOKEN_SERVICE, new JwtTokenService(jwt.secret));
 
+    // Every request to a model, and every reply, has credentials removed (ADR 0026). The guard knows
+    // this server's own keys, so they are caught whatever their format.
+    const knownSecrets = configuredSecrets();
+    container.registerValue(SECRET_GUARD, new SecretGuard(knownSecrets));
+    const secretLog = createLogger('secret-guard');
+    const guardOptions: SecretGuardOptions = {
+      knownSecrets,
+      onRedacted: ({ direction, count, kinds }) =>
+        secretLog.warn(
+          direction === 'request'
+            ? 'Removed secrets from text before sending it to the AI provider.'
+            : 'Removed secrets from the AI provider reply.',
+          { direction, count, kinds: kinds.join(',') },
+        ),
+    };
+
     const llm = this.options.llm ?? createLlmProvider();
-    container.registerValue(LLM_PROVIDER, llm?.provider);
+    container.registerValue(
+      LLM_PROVIDER,
+      llm !== undefined ? new SecretGuardLlmProvider(llm.provider, guardOptions) : undefined,
+    );
     container.registerValue(LLM_MODEL, llm?.model);
     this.selection = llm;
     // A provider supplied by the caller (a test) is never asked anything.
@@ -256,14 +287,20 @@ export class CoreModule implements KernelModule {
     let vectorStoreVal: VectorStore | undefined;
     if (embeddingEnabled) {
       const embedding = createEmbeddingProvider();
-      const vectorStore = pool !== undefined ? new PostgresVectorStore(pool) : new InMemoryVectorStore();
+      // A vendor's embedding model sees the text too, so it gets the same guard; a local one does not.
+      const guardedEmbedding =
+        embedding.provider instanceof OpenAiEmbeddingProvider
+          ? new SecretGuardEmbeddingProvider(embedding.provider, guardOptions)
+          : embedding.provider;
+      const vectorStore =
+        pool !== undefined ? new PostgresVectorStore(pool) : new InMemoryVectorStore();
       embeddingPipeline = new DefaultEmbeddingPipeline(
         new FixedSizeChunker(),
-        embedding.provider,
+        guardedEmbedding,
         vectorStore,
       );
       embeddingModel = embedding.model;
-      embeddingProvider = embedding.provider;
+      embeddingProvider = guardedEmbedding;
       vectorStoreVal = vectorStore;
     }
     container.registerValue(EMBEDDING_PIPELINE, embeddingPipeline);
@@ -295,7 +332,8 @@ export class CoreModule implements KernelModule {
    */
   private startAiCheck(): void {
     const { selection, status } = this;
-    if (selection === undefined || status.mode !== 'live' || status.check.status !== 'pending') return;
+    if (selection === undefined || status.mode !== 'live' || status.check.status !== 'pending')
+      return;
     if (optionalEnv('WISDUM_AI_CHECK', 'true') === 'false') {
       status.check = { status: 'skipped' };
       return;
@@ -306,13 +344,21 @@ export class CoreModule implements KernelModule {
     const record = (result: AiCheck): void => {
       status.check = result;
       const repeated =
-        previous !== undefined && previous.status === result.status && messageIn(previous) === messageIn(result);
+        previous !== undefined &&
+        previous.status === result.status &&
+        messageIn(previous) === messageIn(result);
       previous = result;
       if (repeated) return;
       if (result.status === 'ok') {
-        log.info('AI provider check passed', { provider: status.provider, latencyMs: result.latencyMs });
+        log.info('AI provider check passed', {
+          provider: status.provider,
+          latencyMs: result.latencyMs,
+        });
       } else if (result.status === 'slow') {
-        log.warn('AI provider is slow to answer', { provider: status.provider, reason: result.message });
+        log.warn('AI provider is slow to answer', {
+          provider: status.provider,
+          reason: result.message,
+        });
       } else if (result.status === 'failed') {
         log.error('AI provider check failed', {
           provider: status.provider,

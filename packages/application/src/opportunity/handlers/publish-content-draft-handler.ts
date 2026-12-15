@@ -15,6 +15,7 @@ import type { CapabilityRegistry } from '@wisdum/kernel';
 import type { PublishingProvider } from '@wisdum/platform-publishing';
 import type { CommandHandler } from '../../shared/messages.js';
 import { NotFoundError, PluginDisabledError } from '../../shared/errors.js';
+import { SecretGuard } from '../../shared/secret-guard.js';
 import type { DomainEventPublisher, IdGenerator, SlugGenerator } from '../../shared/ports.js';
 import type { CapabilityPluginProvisioner } from '../../plugin/services/capability-plugin-provisioner.js';
 import type { PublishContentDraftCommand } from '../commands/publish-content-draft-command.js';
@@ -75,7 +76,8 @@ function getCapabilityForType(type: string): string {
  * content as a publicly viewable `PublishedContent` record, then marks
  * both the draft and its opportunity `published`. Publishing is itself a
  * plugin capability (`publishing.website` today) — a tenant can disable it,
- * which must fail this handler before any side effect occurs.
+ * which must fail this handler before any side effect occurs. A draft holding a
+ * credential is refused before anything is published (ADR 0026).
  */
 export class PublishContentDraftHandler implements CommandHandler<
   PublishContentDraftCommand,
@@ -91,6 +93,7 @@ export class PublishContentDraftHandler implements CommandHandler<
     private readonly ids: IdGenerator,
     private readonly events: DomainEventPublisher,
     private readonly clock: Clock,
+    private readonly secrets: SecretGuard = new SecretGuard(),
   ) {}
 
   async execute(
@@ -116,6 +119,15 @@ export class PublishContentDraftHandler implements CommandHandler<
         externalUrl: alreadyPublished.value.externalUrl,
       };
     }
+
+    // The last gate before content goes public: nothing key-shaped leaves through a publish.
+    this.secrets.ensureNoSecrets(
+      [
+        { name: 'title', text: draft.title.value },
+        { name: 'body', text: draft.body.value },
+      ],
+      'publish',
+    );
 
     const foundOpportunity = await this.opportunities.findById(
       OpportunityId.create(draft.opportunityId),

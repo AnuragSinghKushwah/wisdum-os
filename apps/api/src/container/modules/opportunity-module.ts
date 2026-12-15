@@ -51,6 +51,7 @@ import {
   LLM_MODEL,
   LLM_PROVIDER,
   LLM_STATUS,
+  SECRET_GUARD,
   OPPORTUNITY_HANDLERS,
   OPPORTUNITY_REPOSITORY,
   PG_POOL,
@@ -112,6 +113,7 @@ export class OpportunityModule implements KernelModule {
     const ids = container.resolve(ID_GENERATOR);
     const slugs = container.resolve(SLUG_GENERATOR);
     const llmStatus = container.resolve(LLM_STATUS);
+    const secretGuard = container.resolve(SECRET_GUARD);
     const llm = createLlmCompletionPort(
       container.resolve(LLM_PROVIDER),
       container.resolve(LLM_MODEL),
@@ -170,7 +172,7 @@ export class OpportunityModule implements KernelModule {
         writer,
         clock,
       ),
-      updateDraft: new UpdateContentDraftHandler(drafts, clock),
+      updateDraft: new UpdateContentDraftHandler(drafts, clock, secretGuard),
       publishDraft: new PublishContentDraftHandler(
         drafts,
         opportunities,
@@ -181,6 +183,7 @@ export class OpportunityModule implements KernelModule {
         ids,
         events,
         clock,
+        secretGuard,
       ),
       getPublished: new GetPublishedContentHandler(published),
       listPublished: new ListPublishedContentHandler(published),

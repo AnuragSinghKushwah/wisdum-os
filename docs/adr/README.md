@@ -58,5 +58,8 @@ Bug fixes, refactors within a domain, and additive features that follow existing
 | [0021](0021-enforce-platform-limits-in-code.md) | Enforce platform limits in code, not by asking the model | Accepted |
 | [0022](0022-check-drafts-against-their-source.md) | Check drafts against their source | Accepted |
 | [0023](0023-discovery-reads-the-source.md) | Automatic discovery reads the source | Accepted |
+| [0024](0024-author-voice-profile.md) | Drafts are written in the author's voice | Accepted |
+| [0025](0025-editable-prompts-with-locked-guardrails.md) | Authors can edit Wisdum's prompts; the guardrails stay locked | Accepted |
+| [0026](0026-secret-guard-on-model-calls-and-content.md) | No secret reaches an AI provider or a piece of content | Accepted |
 
 ADRs 0008 to 0015 were written retroactively on 2026-10-07 to record decisions that had already been implemented. They describe the code as it is, including gaps; each says so in its header. Keep this index up to date when adding ADRs.

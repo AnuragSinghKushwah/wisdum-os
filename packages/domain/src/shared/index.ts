@@ -9,6 +9,9 @@ export * from './domain-service.js';
 export * from './specification.js';
 export * from './clock.js';
 
+// Credentials that must never reach a model or a piece of content (ADR 0026)
+export * from './secrets/index.js';
+
 // Boundary descriptor for bounded context metadata
 export interface DomainDescriptor {
   readonly name: string;

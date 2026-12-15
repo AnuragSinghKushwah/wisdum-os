@@ -29,6 +29,7 @@ import { CapabilityRegistry } from '@wisdum/kernel';
 import type { PublishingProvider, PublishResult, PublishTarget } from '@wisdum/platform-publishing';
 import type { DomainEventPublisher, IdGenerator, SlugGenerator } from '../../shared/ports.js';
 import { PluginDisabledError } from '../../shared/errors.js';
+import { ValidationError } from '@wisdum/errors';
 import { publishContentDraftCommand } from '../commands/publish-content-draft-command.js';
 import { PublishContentDraftHandler } from './publish-content-draft-handler.js';
 
@@ -160,7 +161,10 @@ class RecordingPublishingProvider implements PublishingProvider {
   }
 }
 
-function buildOpportunityAndDraft(): { opportunity: Opportunity; draft: ContentDraft } {
+function buildOpportunityAndDraft(body = 'Body text.'): {
+  opportunity: Opportunity;
+  draft: ContentDraft;
+} {
   const opportunity = Opportunity.create(
     {
       id: OpportunityId.create('11111111-1111-1111-1111-111111111111'),
@@ -178,7 +182,7 @@ function buildOpportunityAndDraft(): { opportunity: Opportunity; draft: ContentD
       tenantId: TENANT_ID,
       opportunityId: opportunity.getId().value(),
       title: ContentTitle.create('A great blog post'),
-      body: ContentBody.create('Body text.'),
+      body: ContentBody.create(body),
     },
     clock,
   );
@@ -302,5 +306,33 @@ describe('PublishContentDraftHandler', () => {
     expect(second).toEqual(first);
     expect(provider.callCount).toBe(1);
     expect(published.saveCount).toBe(1);
+  });
+});
+
+describe('PublishContentDraftHandler secret guard', () => {
+  it('refuses a draft holding a credential, before anything is published', async () => {
+    const drafts = new FakeContentDraftRepository();
+    const opportunities = new FakeOpportunityRepository();
+    const published = new FakePublishedContentRepository();
+    const plugins = new FakePluginRepository();
+    const provider = new RecordingPublishingProvider();
+    // Built at run time so no key-shaped literal sits in the repository.
+    const token = `ghp_${'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7'}${'cF0iL'}${'xR2u'}`;
+    const { opportunity, draft } = buildOpportunityAndDraft(`My setup.\n\nexport TOKEN=${token}`);
+    await opportunities.save(opportunity);
+    await drafts.save(draft);
+
+    const handler = buildHandler({ drafts, opportunities, published, plugins, provider });
+    const attempt = handler.execute(
+      publishContentDraftCommand({ tenantId: TENANT_ID, draftId: draft.getId().value() }),
+    );
+
+    await expect(attempt).rejects.toThrow(ValidationError);
+    await expect(attempt).rejects.toThrow(
+      'This looks like a GitHub token on line 3 of the body. Remove it before publishing.',
+    );
+    await expect(attempt).rejects.not.toThrow(token);
+    expect(provider.callCount).toBe(0);
+    expect(published.saveCount).toBe(0);
   });
 });

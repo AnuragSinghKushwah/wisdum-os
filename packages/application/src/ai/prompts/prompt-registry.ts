@@ -1,6 +1,7 @@
 import { DRAFT_PROMPT_DEFINITIONS } from '../../opportunity/prompts/draft-prompt.js';
 import { SOURCE_REVIEW_DEFINITION } from '../../opportunity/services/draft-review.js';
 import { REASONING_PROMPT_DEFINITIONS } from '../../reasoning/prompts/reasoning-prompts.js';
+import { VOICE_GUIDE_DEFINITION } from '../../voice/prompts/voice-guide-prompt.js';
 import type { PromptDefinition } from './prompt-definition.js';
 
 /**
@@ -11,4 +12,5 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
   ...REASONING_PROMPT_DEFINITIONS,
   ...DRAFT_PROMPT_DEFINITIONS,
   SOURCE_REVIEW_DEFINITION,
+  VOICE_GUIDE_DEFINITION,
 ];

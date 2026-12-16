@@ -31,6 +31,8 @@ export interface ContentDraftRow {
   readonly title: string;
   readonly body: string;
   readonly status: string;
+  /** The text as the model last wrote it (migration 0029); null for older drafts. */
+  readonly generated_body: string | null;
   readonly created_at: IsoTimestamp;
   readonly updated_at: IsoTimestamp;
 }

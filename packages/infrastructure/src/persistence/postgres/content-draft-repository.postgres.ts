@@ -20,12 +20,13 @@ function toSnapshot(row: ContentDraftRow): ContentDraftSnapshot {
     title: ContentTitle.create(row.title),
     body: ContentBody.create(row.body),
     status: ContentDraftStatus.create(row.status),
+    generatedBody: row.generated_body === null ? null : ContentBody.create(row.generated_body),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-/** PostgreSQL-backed `ContentDraftRepository`. Row shape mirrors migration 0023. */
+/** PostgreSQL-backed `ContentDraftRepository`. Row shape mirrors migrations 0023 and 0029. */
 export class PostgresContentDraftRepository implements ContentDraftRepository {
   constructor(private readonly pool: PgPool) {}
 
@@ -43,12 +44,13 @@ export class PostgresContentDraftRepository implements ContentDraftRepository {
   async save(draft: ContentDraft): Promise<void> {
     await this.pool.query(
       `INSERT INTO content_drafts (
-         id, tenant_id, opportunity_id, title, body, status, created_at, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         id, tenant_id, opportunity_id, title, body, status, generated_body, created_at, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO UPDATE SET
          title = EXCLUDED.title,
          body = EXCLUDED.body,
          status = EXCLUDED.status,
+         generated_body = EXCLUDED.generated_body,
          updated_at = EXCLUDED.updated_at`,
       [
         draft.getId().value(),
@@ -57,6 +59,7 @@ export class PostgresContentDraftRepository implements ContentDraftRepository {
         draft.title.value,
         draft.body.value,
         draft.status.value,
+        draft.generatedBody?.value ?? null,
         draft.createdAt,
         draft.updatedAt,
       ],

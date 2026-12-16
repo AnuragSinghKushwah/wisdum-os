@@ -104,9 +104,9 @@ Each platform succeeds or fails on its own. An opportunity whose draft failed st
 
 ## 3b. Write a Draft Again (`POST /v1/drafts/:id/regenerate`)
 
-Writes an existing draft again from its source and **replaces its text**, keeping the same draft, title and opportunity. Needs `draft:write`. The text goes through the same steps as a new draft: the source is loaded, the model writes, the draft is checked against the source (unless `WISDUM_DRAFT_REVIEW=false`) and an X thread is fitted to 280 characters per post. It can take a minute or two.
+Writes an existing draft again from its source and **replaces its text**, keeping the same draft, title and opportunity. Needs `draft:write`. The text goes through the same steps as a new draft: the source is loaded, the model writes in the caller's voice (their voice profile, when it is ready; see the [Voice API](voice.md)), the draft is checked against the source (unless `WISDUM_DRAFT_REVIEW=false`), phrases that sound like AI are replaced (unless `WISDUM_SLOP_CHECK=false`), and an X thread is fitted to 280 characters per post. It can take a minute or two.
 
-The previous text is not kept on the server. The draft page in the web app holds it until you leave the page, and offers "Restore previous text".
+The author's previous text is not kept on the server. The draft page in the web app holds it until you leave the page, and offers "Restore previous text". The server does keep the model's own text of each draft (`generated_body`), which the author's edits never change, so a later version can learn from what the author changes.
 
 ### Request Body
 | Field | Type | Notes |
@@ -125,6 +125,34 @@ The previous text is not kept on the server. The draft page in the web app holds
 | `404` | `not_found` | The draft does not exist in the caller's tenant. |
 | `502` | `ai_provider_error` | The provider failed the request (bad key, unreachable, retired model, out of quota). `error.message` says what to do, and the draft is unchanged. |
 | `503` | `configuration_error` | No AI provider is configured. |
+
+---
+
+## 3c. Check a Draft's Style (`GET /v1/drafts/:id/style-check`)
+
+Lists what still sounds like generic AI in the draft as it is saved now. Needs `draft:read`. It runs the same check the draft writer runs, in code, without calling a model:
+
+- phrases from a fixed list ("delve", "game-changer", "in today's fast-paced world", …),
+- the words the author said they never use (from their voice profile),
+- patterns: "it's not just X, it's Y", too many em dashes, emoji bullets, hashtags the author does not use, and three or more questions in a row.
+
+Front matter keys, code and links are skipped, and so is any phrase that the author's own writing or the draft's source also uses.
+
+```json
+{
+  "draftId": "…",
+  "hits": [
+    { "kind": "phrase", "label": "game-changer", "text": "game-changer", "line": 7, "start": 312, "end": 324 }
+  ],
+  "voiceProfileUsed": true
+}
+```
+
+`kind` is `phrase`, `author` (a word the author never uses) or `pattern`. `start` and `end` are character positions in the draft body. `voiceProfileUsed` is false when the caller has no finished voice profile; the draft page then says the draft was written without it.
+
+| Status | Code | When |
+| --- | --- | --- |
+| `404` | `not_found` | The draft does not exist in the caller's tenant. |
 
 ---
 

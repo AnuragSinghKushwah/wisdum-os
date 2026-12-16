@@ -13,3 +13,4 @@ export * from './ocr-provider.js';
 export * from './speech-provider.js';
 export * from './vision-provider.js';
 export * from './tool-provider.js';
+export * from './secret-guard-provider.js';

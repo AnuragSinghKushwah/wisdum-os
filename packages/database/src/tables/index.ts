@@ -17,3 +17,4 @@ export * from './search-index-row.js';
 export * from './graph-row.js';
 export * from './opportunity-row.js';
 export * from './agent-task-row.js';
+export * from './voice-profile-row.js';

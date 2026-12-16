@@ -13,3 +13,4 @@ export * from './plugin/index.js';
 export * from './search/index.js';
 export * from './workspace/index.js';
 export * from './agent/index.js';
+export * from './voice/index.js';

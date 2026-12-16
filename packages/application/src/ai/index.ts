@@ -6,3 +6,8 @@ export * from './queries/get-conversation-query.js';
 export * from './handlers/start-conversation-handler.js';
 export * from './handlers/append-message-handler.js';
 export * from './handlers/get-conversation-handler.js';
+export * from './prompts/prompt-definition.js';
+export * from './prompts/prompt-registry.js';
+export * from './services/prompt-catalog.js';
+export * from './commands/prompt-commands.js';
+export * from './handlers/prompt-handlers.js';

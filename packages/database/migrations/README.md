@@ -20,3 +20,22 @@ come from the application's `IdGenerator` and timestamps from its `Clock`
 | `0008_create_conversations` | `conversations`, `conversation_messages`, `conversation_message_tool_calls` |
 | `0009_create_prompt_templates` | `prompt_templates` |
 | `0010_create_search_indexes` | `search_indexes`, `search_index_documents` |
+| `0011_create_roles` | `roles` |
+| `0012_create_permissions` | `permissions` |
+| `0013_create_api_keys` | `api_keys` |
+| `0014_create_service_accounts` | `service_accounts` |
+| `0015_create_ai_providers` | `ai_providers` |
+| `0016_create_ai_models` | `ai_models` |
+| `0017_create_search_provider_documents` | `search_provider_documents` |
+| `0018_create_concepts` | `concepts` |
+| `0019_create_concept_mentions` | `concept_mentions` |
+| `0020_create_concept_relationships` | `concept_relationships` |
+| `0021_create_insights` | `insights` |
+| `0022_create_opportunities` | `opportunities` |
+| `0023_create_content_drafts` | `content_drafts` |
+| `0024_create_published_content` | `published_content` |
+| `0025_add_published_content_provider` | `published_content` (adds the provider columns) |
+| `0026_add_vector_store` | `vector_records` |
+| `0027_create_agent_tasks` | `agent_tasks` |
+| `0028_create_voice_profiles` | `voice_profiles`, `voice_samples` |
+| `0029_add_content_draft_generated_body` | `content_drafts` (adds `generated_body`) |

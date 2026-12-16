@@ -1,4 +1,5 @@
 import {
+  checkDraftStyleQuery,
   createOpportunityCommand,
   dismissOpportunityCommand,
   generateContentDraftCommand,
@@ -15,7 +16,7 @@ import {
 } from '@wisdum/application';
 import type { KnowledgeReadModel } from '@wisdum/application';
 import type { OpportunityRepository, InsightRepository } from '@wisdum/domain';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { OpportunityHandlers } from '../container/tokens.js';
 import { requireTenantId } from '../middleware/tenant-context.js';
 import {
@@ -131,7 +132,7 @@ export function registerOpportunityRoutes(
       const tenantId = requireTenantId(request);
       const { id } = request.params as { id: string };
       const result = await handlers.generateDraft.execute(
-        generateContentDraftCommand({ tenantId, opportunityId: id }),
+        generateContentDraftCommand({ tenantId, opportunityId: id, ...authorOf(request) }),
       );
       await reply.status(201).send(result);
     },
@@ -152,6 +153,7 @@ export function registerOpportunityRoutes(
           knowledgeId: id,
           platforms: body.platforms,
           ...(body.instructions !== undefined ? { instructions: body.instructions } : {}),
+          ...authorOf(request),
         }),
       );
     },
@@ -167,6 +169,18 @@ export function registerOpportunityRoutes(
     const { id } = request.params as { id: string };
     return handlers.getDraft.execute(getContentDraftQuery({ tenantId, draftId: id }));
   });
+
+  app.get(
+    '/v1/drafts/:id/style-check',
+    { schema: { params: draftIdParamsSchema } },
+    async (request) => {
+      const tenantId = requireTenantId(request);
+      const { id } = request.params as { id: string };
+      return handlers.checkDraftStyle.execute(
+        checkDraftStyleQuery({ tenantId, draftId: id, ...authorOf(request) }),
+      );
+    },
+  );
 
   app.put(
     '/v1/drafts/:id',
@@ -194,6 +208,7 @@ export function registerOpportunityRoutes(
           tenantId,
           draftId: id,
           ...(instructions !== undefined ? { instructions } : {}),
+          ...authorOf(request),
         }),
       );
     },
@@ -223,4 +238,10 @@ export function registerOpportunityRoutes(
       return handlers.getPublished.execute(getPublishedContentQuery({ publishedContentId: id }));
     },
   );
+}
+
+/** The signed-in author, so drafts are written in their voice (ADR 0024). */
+function authorOf(request: FastifyRequest): { authorUserId?: string } {
+  const userId = request.principal?.userId;
+  return userId === undefined ? {} : { authorUserId: userId };
 }

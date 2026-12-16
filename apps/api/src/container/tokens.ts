@@ -12,6 +12,7 @@ import type {
   ConceptRepository,
   ConceptRelationshipRepository,
   AgentTaskRepository,
+  VoiceProfileRepository,
 } from '@wisdum/domain';
 import type {
   UpdateKnowledgeHandler,
@@ -64,6 +65,7 @@ import type {
   ListOpportunitiesHandler,
   ListPluginsHandler,
   ListPublishedContentHandler,
+  CheckDraftStyleHandler,
   ListWorkspacesHandler,
   PublishContentDraftHandler,
   PublishKnowledgeHandler,
@@ -86,6 +88,20 @@ import type {
   OrganizationReadModel,
   UserReadModel,
   WorkspaceReadModel,
+} from '@wisdum/application';
+import type {
+  AddVoiceSampleHandler,
+  AuthorVoiceReader,
+  BuildVoiceGuideHandler,
+  GetVoiceProfileHandler,
+  ListPromptsHandler,
+  PromptCatalog,
+  RemoveVoiceSampleHandler,
+  ResetPromptHandler,
+  SavePromptHandler,
+  SaveVoiceAnswersHandler,
+  SaveVoiceGuideHandler,
+  SecretGuard,
 } from '@wisdum/application';
 import type { EventBus } from '@wisdum/events';
 import type { ConversationRuntime, LlmProvider, EmbeddingProvider } from '@wisdum/platform-ai';
@@ -112,6 +128,8 @@ export const TOKEN_SERVICE = createToken<TokenService>('api.token-service');
 export const LLM_PROVIDER = createToken<LlmProvider | undefined>('api.llm-provider');
 /** The model name matching whichever provider LLM_PROVIDER resolved to. Undefined together with it. */
 export const LLM_MODEL = createToken<string | undefined>('api.llm-model');
+/** Refuses to save or publish text holding a credential, including this server's own keys (ADR 0026). */
+export const SECRET_GUARD = createToken<SecretGuard>('api.secret-guard');
 
 /** Whether a real model backs content generation, for the capabilities endpoint and UI banner. */
 export type LlmStatus =
@@ -130,7 +148,9 @@ export const EMBEDDING_PIPELINE = createToken<EmbeddingPipeline | undefined>(
 );
 /** The model name matching whichever provider EMBEDDING_PIPELINE resolved to. */
 export const EMBEDDING_MODEL = createToken<string | undefined>('api.embedding-model');
-export const EMBEDDING_PROVIDER = createToken<EmbeddingProvider | undefined>('api.embedding-provider');
+export const EMBEDDING_PROVIDER = createToken<EmbeddingProvider | undefined>(
+  'api.embedding-provider',
+);
 export const VECTOR_STORE = createToken<VectorStore | undefined>('api.vector-store');
 
 export interface KnowledgeHandlers {
@@ -173,7 +193,9 @@ export const IDENTITY_HANDLERS = createToken<IdentityHandlers>('api.identity-han
 export const API_KEY_READ_MODEL = createToken<ApiKeyReadModel>('api.api-key-read-model');
 export const ACCESS_POLICY = createToken<AccessPolicy>('api.access-policy');
 export const USER_READ_MODEL = createToken<UserReadModel>('api.user-read-model');
-export const ORGANIZATION_READ_MODEL = createToken<OrganizationReadModel>('api.organization-read-model');
+export const ORGANIZATION_READ_MODEL = createToken<OrganizationReadModel>(
+  'api.organization-read-model',
+);
 export const WORKSPACE_READ_MODEL = createToken<WorkspaceReadModel>('api.workspace-read-model');
 
 export interface WorkspaceHandlers {
@@ -213,6 +235,30 @@ export interface AiHandlers {
   readonly getConversation: GetConversationHandler;
 }
 export const AI_HANDLERS = createToken<AiHandlers>('api.ai-handlers');
+
+export interface PromptHandlers {
+  readonly list: ListPromptsHandler;
+  readonly save: SavePromptHandler;
+  readonly reset: ResetPromptHandler;
+}
+export const PROMPT_HANDLERS = createToken<PromptHandlers>('api.prompt-handlers');
+/** The editable part of every prompt: the tenant's version, or the default (ADR 0025). */
+export const PROMPT_CATALOG = createToken<PromptCatalog>('api.prompt-catalog');
+/** The signed-in author's voice profile (ADR 0024). */
+export interface VoiceHandlers {
+  readonly get: GetVoiceProfileHandler;
+  readonly saveAnswers: SaveVoiceAnswersHandler;
+  readonly addSample: AddVoiceSampleHandler;
+  readonly removeSample: RemoveVoiceSampleHandler;
+  readonly buildGuide: BuildVoiceGuideHandler;
+  readonly saveGuide: SaveVoiceGuideHandler;
+}
+export const VOICE_HANDLERS = createToken<VoiceHandlers>('api.voice-handlers');
+export const VOICE_PROFILE_REPOSITORY = createToken<VoiceProfileRepository>(
+  'api.voice-profile-repository',
+);
+/** Gives every draft its author's voice; OpportunityModule passes it to the draft writer. */
+export const AUTHOR_VOICE_READER = createToken<AuthorVoiceReader>('api.author-voice-reader');
 /** Undefined when no AI provider API key is configured. */
 export const CONVERSATION_RUNTIME = createToken<ConversationRuntime | undefined>(
   'api.conversation-runtime',
@@ -240,6 +286,7 @@ export interface OpportunityHandlers {
   readonly publishDraft: PublishContentDraftHandler;
   readonly getPublished: GetPublishedContentHandler;
   readonly listPublished: ListPublishedContentHandler;
+  readonly checkDraftStyle: CheckDraftStyleHandler;
 }
 export const OPPORTUNITY_HANDLERS = createToken<OpportunityHandlers>('api.opportunity-handlers');
 /**
@@ -268,9 +315,8 @@ export const REASONING_HANDLERS = createToken<ReasoningHandlers>('api.reasoning-
 export const SCHEDULER = createToken<Scheduler>('api.scheduler');
 
 /** First-party input connectors, keyed by capability string (e.g. `input.github-readme`). Only registered when configured (see GithubModule). */
-export const INPUT_CONNECTORS = createToken<CapabilityRegistry<InputConnector>>(
-  'api.input-connectors',
-);
+export const INPUT_CONNECTORS =
+  createToken<CapabilityRegistry<InputConnector>>('api.input-connectors');
 
 export interface AgentHandlers {
   readonly create: CreateAgentTaskHandler;
@@ -291,4 +337,3 @@ export interface CaptureHandlers {
   readonly ingestWebhook: IngestWebhookHandler;
 }
 export const CAPTURE_HANDLERS = createToken<CaptureHandlers>('api.capture-handlers');
-

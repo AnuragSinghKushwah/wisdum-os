@@ -14,7 +14,7 @@ Four aggregate roots, each scoped to a tenant. They refer to each other by plain
 | --- | --- | --- |
 | **Insight** | A reasoning conclusion. | `InsightSummary` (non-empty), the concept ids and source knowledge ids it rests on. Immutable after creation. |
 | **Opportunity** | A proposed piece of content. | `insightId`, `OpportunityTitle`, `OpportunityRationale`, `OpportunityType`, `OpportunityStatus`. |
-| **ContentDraft** | The generated first draft of an opportunity. | `opportunityId`, `ContentTitle`, `ContentBody` (Markdown, may be empty while drafting), `ContentDraftStatus`. |
+| **ContentDraft** | The generated first draft of an opportunity. | `opportunityId`, `ContentTitle`, `ContentBody` (Markdown, may be empty while drafting), `generatedBody` (the model's own text, which the author's edits never change; `null` for drafts made before migration 0029), `ContentDraftStatus`. |
 | **PublishedContent** | The record of a publication. | `draftId`, `opportunityId`, `PublishedSlug`, title and body snapshot, `providerCapability` (for example `publishing.website`), `externalUrl`, `viewCount`, `publishedAt`. |
 
 `OpportunityType` is one of `blog_post`, `linkedin_post`, `x_thread`, `quora_answer`, `medium_article`, `newsletter`, `youtube_script`, `short_video` (one vertical video for YouTube Shorts and Instagram Reels), `course_module`, `book_chapter`, `architecture_document`, `research_paper`, `podcast_outline`, `trading_report`, `internal_documentation`, `product_specification`, `marketing_campaign`, `sales_content`, and is fixed at creation.
@@ -32,7 +32,7 @@ ContentDraft:  draft ──▶ published                       (published is ter
 ### Behaviors
 
 - `Opportunity.markDrafted(contentDraftId)`, `markPublished(publishedContentId)`, `dismiss()`.
-- `ContentDraft.updateContent(title, body)` and `markPublished()`.
+- `ContentDraft.updateContent(title, body)` (the author's edit; leaves `generatedBody` alone), `replaceWithGenerated(body)` (writing again sets both), and `markPublished()`.
 - `PublishedContent.recordView()` increments `viewCount`. It raises no event, because view frequency is too high to publish as events.
 
 ### Invariants
@@ -66,9 +66,10 @@ None; domain events are published only, and the SSE endpoint is the only subscri
 In [`packages/application/src/opportunity/`](../../packages/application/src/opportunity/):
 
 - **Create:** `createOpportunityCommand` creates an insight and an opportunity together. The reasoning pass (`RunReasoningPassHandler`, in the reasoning context) creates the same records automatically.
-- **Draft:** `generateContentDraftCommand` loads the opportunity and its insight, reads the text of the insight's source assets (`SourceMaterialLoader`), asks the model for a draft through the `LlmCompletionPort`, saves a `ContentDraft`, and marks the opportunity `drafted`. The prompt carries the source text and grounding rules ([ADR 0017](../adr/0017-source-grounded-content-generation.md)).
+- **Draft:** `generateContentDraftCommand` loads the opportunity and its insight, reads the text of the insight's source assets (`SourceMaterialLoader`), asks the model for a draft through the `LlmCompletionPort`, saves a `ContentDraft`, and marks the opportunity `drafted`. The prompt carries the source text and grounding rules ([ADR 0017](../adr/0017-source-grounded-content-generation.md)), the author's voice ([ADR 0024](../adr/0024-author-voice-profile.md)), and the tenant's editable instructions ([ADR 0025](../adr/0025-editable-prompts-with-locked-guardrails.md)). After the source review, the slop check (`findSlop`) looks for phrases that sound like AI; when it finds some, one more model call replaces only those, and `judgeSlopFix` keeps the result only if it keeps the front matter, stays within 80–120% of the length and has fewer hits.
 - **Create from a source:** `generateContentFromKnowledgeCommand` takes one knowledge asset and a list of platforms, creates one `Insight` linking the asset and one `Opportunity` per platform, and drafts each. Platforms fail independently. It refuses to run against the offline mock model.
 - **Edit and dismiss:** `updateContentDraftCommand`, `dismissOpportunityCommand`.
+- **Style check:** `checkDraftStyleQuery` runs the slop check on a saved draft and says whether the author's voice profile was available.
 - **Publish:** `publishContentDraftCommand` is idempotent per draft (a retry returns the existing record). It chooses a publishing capability from the opportunity type, confirms the capability is enabled for the tenant, publishes through the provider, then saves `PublishedContent` and marks the draft and opportunity `published`.
 - **Read:** six queries to get and list opportunities, drafts, and published content. Fetching published content records a view.
 
@@ -85,6 +86,8 @@ In [`packages/application/src/opportunity/`](../../packages/application/src/oppo
 | `GET` | `/v1/system/capabilities` | Whether a real AI provider is configured. |
 | `GET` | `/v1/drafts`, `/v1/drafts/:id` | List and fetch drafts. |
 | `PUT` | `/v1/drafts/:id` | Edit a draft. |
+| `POST` | `/v1/drafts/:id/regenerate` | Write a draft again from its source. |
+| `GET` | `/v1/drafts/:id/style-check` | What still sounds like AI in the saved draft. |
 | `POST` | `/v1/drafts/:id/publish` | Publish a draft. |
 | `GET` | `/v1/published` | List the tenant's published content. Needs `draft:read`. |
 | `GET` | `/v1/published/:id` | **Public.** Fetch one published piece by its unguessable id and count a view. |
@@ -94,7 +97,7 @@ Details: [docs/api/opportunities.md](../api/opportunities.md). Routes are in `ap
 
 ## Persistence
 
-Repository ports: `InsightRepository` (`findById`, `save`, `delete`), `OpportunityRepository` (`findById`, `listByTenant`, `save`, `delete`), `ContentDraftRepository` (`findById`, `findByOpportunityId`, `listByTenant`, `save`, `delete`), `PublishedContentRepository` (`findById`, `findBySlug`, `findByDraftId`, `listByTenant`, `save`, `delete`). Tables: `insights`, `opportunities`, `content_drafts`, `published_content` (migrations 0021 to 0025).
+Repository ports: `InsightRepository` (`findById`, `save`, `delete`), `OpportunityRepository` (`findById`, `listByTenant`, `save`, `delete`), `ContentDraftRepository` (`findById`, `findByOpportunityId`, `listByTenant`, `save`, `delete`), `PublishedContentRepository` (`findById`, `findBySlug`, `findByDraftId`, `listByTenant`, `save`, `delete`). Tables: `insights`, `opportunities`, `content_drafts`, `published_content` (migrations 0021 to 0025; `content_drafts.generated_body` from 0029).
 
 ## Dependencies
 

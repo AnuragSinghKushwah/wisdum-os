@@ -38,10 +38,24 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, Requirement>> = {
   // Drafts and published content
   'GET /v1/drafts': 'draft:read',
   'GET /v1/drafts/:id': 'draft:read',
+  'GET /v1/drafts/:id/style-check': 'draft:read',
   'PUT /v1/drafts/:id': 'draft:write',
   'POST /v1/drafts/:id/regenerate': 'draft:write',
   'POST /v1/drafts/:id/publish': 'draft:publish',
   'GET /v1/published': 'draft:read',
+
+  // Editable prompts (ADR 0025)
+  'GET /v1/prompts': 'prompt:read',
+  'PUT /v1/prompts/:name': 'prompt:manage',
+  'DELETE /v1/prompts/:name': 'prompt:manage',
+  // The signed-in author's own voice profile (ADR 0024)
+  'GET /v1/voice/onboarding': 'voice:manage',
+  'GET /v1/voice/profile': 'voice:manage',
+  'PUT /v1/voice/profile/answers': 'voice:manage',
+  'POST /v1/voice/profile/samples': 'voice:manage',
+  'DELETE /v1/voice/profile/samples/:id': 'voice:manage',
+  'POST /v1/voice/profile/guide/build': 'voice:manage',
+  'PUT /v1/voice/profile/guide': 'voice:manage',
 
   // Knowledge graph
   'GET /v1/graph': 'graph:read',

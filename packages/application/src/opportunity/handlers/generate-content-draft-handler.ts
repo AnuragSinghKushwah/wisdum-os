@@ -58,6 +58,7 @@ export class GenerateContentDraftHandler implements CommandHandler<
       insightSummary: insight?.summary.value,
       sourceKnowledgeIds: insight?.sourceKnowledgeIds ?? [],
       instructions: command.instructions,
+      authorUserId: command.authorUserId,
     });
 
     const draft = ContentDraft.create(

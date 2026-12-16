@@ -12,6 +12,7 @@ import {
   ListContentDraftsHandler,
   ListOpportunitiesHandler,
   ListPublishedContentHandler,
+  CheckDraftStyleHandler,
   PublishContentDraftHandler,
   RegenerateContentDraftHandler,
   SourceMaterialLoader,
@@ -51,6 +52,9 @@ import {
   LLM_MODEL,
   LLM_PROVIDER,
   LLM_STATUS,
+  PROMPT_CATALOG,
+  AUTHOR_VOICE_READER,
+  SECRET_GUARD,
   OPPORTUNITY_HANDLERS,
   OPPORTUNITY_REPOSITORY,
   PG_POOL,
@@ -72,7 +76,7 @@ function sourceBudgetChars(): number {
 
 export class OpportunityModule implements KernelModule {
   readonly name = 'opportunity';
-  readonly dependsOn = ['core', 'plugin', 'document', 'knowledge'];
+  readonly dependsOn = ['core', 'plugin', 'document', 'knowledge', 'ai', 'voice'];
 
   register(container: Container): void {
     const pool = container.resolve(PG_POOL);
@@ -112,6 +116,7 @@ export class OpportunityModule implements KernelModule {
     const ids = container.resolve(ID_GENERATOR);
     const slugs = container.resolve(SLUG_GENERATOR);
     const llmStatus = container.resolve(LLM_STATUS);
+    const secretGuard = container.resolve(SECRET_GUARD);
     const llm = createLlmCompletionPort(
       container.resolve(LLM_PROVIDER),
       container.resolve(LLM_MODEL),
@@ -129,12 +134,22 @@ export class OpportunityModule implements KernelModule {
     const providers = createPublishingProviders();
     container.registerValue(PUBLISHING_PROVIDERS, providers);
 
-    const writer = new DraftWriter(llm, sources, {
-      // One more request per draft, so drafts take longer and cost more; WISDUM_DRAFT_REVIEW=false skips it.
-      reviewDrafts: optionalEnv('WISDUM_DRAFT_REVIEW', 'true') !== 'false',
-      onReviewSkipped: (reason) =>
-        createLogger('opportunity').warn('Draft saved without the source check', { reason }),
-    });
+    const writer = new DraftWriter(
+      llm,
+      sources,
+      {
+        // One more request per draft, so drafts take longer and cost more; WISDUM_DRAFT_REVIEW=false skips it.
+        reviewDrafts: optionalEnv('WISDUM_DRAFT_REVIEW', 'true') !== 'false',
+        onReviewSkipped: (reason) =>
+          createLogger('opportunity').warn('Draft saved without the source check', { reason }),
+        // Replaces AI-sounding phrases in a draft that has any (ADR 0024); WISDUM_SLOP_CHECK=false skips it.
+        slopCheck: optionalEnv('WISDUM_SLOP_CHECK', 'true') !== 'false',
+        onSlopFixSkipped: (reason) =>
+          createLogger('opportunity').warn('Draft saved with AI-sounding phrases', { reason }),
+      },
+      container.resolve(PROMPT_CATALOG),
+      container.resolve(AUTHOR_VOICE_READER),
+    );
     const generateDraft = new GenerateContentDraftHandler(
       opportunities,
       insights,
@@ -170,7 +185,7 @@ export class OpportunityModule implements KernelModule {
         writer,
         clock,
       ),
-      updateDraft: new UpdateContentDraftHandler(drafts, clock),
+      updateDraft: new UpdateContentDraftHandler(drafts, clock, secretGuard),
       publishDraft: new PublishContentDraftHandler(
         drafts,
         opportunities,
@@ -181,9 +196,17 @@ export class OpportunityModule implements KernelModule {
         ids,
         events,
         clock,
+        secretGuard,
       ),
       getPublished: new GetPublishedContentHandler(published),
       listPublished: new ListPublishedContentHandler(published),
+      checkDraftStyle: new CheckDraftStyleHandler(
+        drafts,
+        opportunities,
+        insights,
+        sources,
+        container.resolve(AUTHOR_VOICE_READER),
+      ),
     };
     container.registerValue(OPPORTUNITY_HANDLERS, handlers);
     container.registerValue(OPPORTUNITY_REPOSITORY, opportunities);

@@ -151,6 +151,7 @@ export class GenerateContentFromKnowledgeHandler implements CommandHandler<
           tenantId: command.tenantId,
           opportunityId,
           ...(command.instructions !== undefined ? { instructions: command.instructions } : {}),
+          ...(command.authorUserId !== undefined ? { authorUserId: command.authorUserId } : {}),
         }),
       ),
     );

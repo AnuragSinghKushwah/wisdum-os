@@ -11,4 +11,5 @@ export * from './graph-repository.js';
 export * from './opportunity-repository.js';
 export * from './tenant-directory.js';
 export * from './agent-task-repository.js';
+export * from './voice-repository.js';
 export * from './postgres/index.js';

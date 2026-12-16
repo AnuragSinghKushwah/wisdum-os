@@ -19,10 +19,12 @@ export const PERMISSION_CATALOG = {
   opportunity: ['read', 'write'],
   organization: ['read', 'write'],
   plugin: ['read', 'manage'],
+  prompt: ['read', 'manage'],
   reasoning: ['run'],
   search: ['read'],
   'search-index': ['manage'],
   user: ['read', 'manage'],
+  voice: ['manage'],
   workspace: ['read', 'write', 'manage'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 

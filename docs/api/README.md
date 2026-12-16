@@ -59,7 +59,8 @@ Domain events are a public contract with the same discipline as REST endpoints:
 - 🧠 [Reasoning Engine API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/reasoning.md) — Multi-tenant graph reasoning passes
 - 📡 [Real-Time Events API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/events.md) — Server-Sent Events (SSE) stream endpoint
 - 🔌 [Plugin Marketplace API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/plugins.md) — Plugin management & manifest pre-flight validation
-- 💬 [AI Conversations API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/ai.md) — AI assistant sessions & messaging
+- 💬 [AI Conversations API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/ai.md) — AI assistant sessions & messaging and editable prompts
+- 🎙️ [Voice API Specification](voice.md) — The author's voice profile: onboarding, samples and the voice guide
 - 🏢 [Organizations API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/organizations.md) — Enterprise organizations & workspace attachment
 - 📂 [Workspaces API Specification](file:///Users/Anurag/PycharmProjects/wisdum-os/docs/api/workspaces.md) — Tenant workspace management & membership
 

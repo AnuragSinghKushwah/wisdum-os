@@ -13,6 +13,11 @@ export interface GenerateContentFromKnowledgeCommand extends Command {
   readonly platforms: readonly string[];
   /** Optional steer from the author (angle, audience, emphasis) applied to every draft. */
   readonly instructions?: string;
+  /**
+   * The signed-in author, so the draft is written in their voice (ADR 0024). Absent for agent
+   * tasks, which use the tenant's only voice profile when there is exactly one.
+   */
+  readonly authorUserId?: string;
 }
 
 export function generateContentFromKnowledgeCommand(
